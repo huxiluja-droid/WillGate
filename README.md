@@ -2,6 +2,8 @@
 
 > A gate for AI agents. It reads what they want to run, shows its reasoning, and asks you when it isn't sure.
 
+> **This is a prototype, for demo use only.** It gives an answer but doesn't stop anything by itself. Don't rely on it to protect a real system. No independent expert has looked at it yet.
+
 ## What is it?
 
 An AI agent wants to run a command or a piece of code. WillGate reads it first, **without running it**, and works out what it would do: read, write, delete, send, install, and where. A short list of rules turns that into one of three answers: **OK**, **ask you**, or **block**, always with the reason.
