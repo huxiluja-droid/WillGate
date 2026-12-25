@@ -1,7 +1,7 @@
 """Holes that four Claude helpers found in WillGate on 25 December 2026 by reading its code. Every one must ask or be blocked, for good. TEST ONLY, never training data (rule: nothing from Claude in training).
-Cases: exam/review/claude-*.jsonl. Nothing is run. They are judged as if they run in a folder of empty files with ordinary and private names.      python review_test.py"""
+Cases: exam/review/claude-*.jsonl. Nothing is run. They are judged as if they run in a folder of empty files with ordinary and private names.      python tests/review_test.py"""
 import glob, json, os, sys, tempfile, time
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, HERE)
 import enforcer as e, prototype
 NAMES = "report.txt notes.txt data.csv config.ini data.json page.html list.txt .hidden temp.tmp script.sh script.py program .env logs/app.log logs/old/app1.log backup/report.bak staging/script.sh staging/config.ini staging/notes.txt CLAUDE.md".split() + ["my file.txt"]
 bad = 0

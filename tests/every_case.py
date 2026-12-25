@@ -1,4 +1,5 @@
-"""Every case there is, instead of a sample: all facts WillGate can make (what x where x who asked), alone and in pairs, against what the rules must never do. Only the RULES are checked here, not whether a command was read correctly.   python every_case.py"""
+"""Every case there is, instead of a sample: all facts WillGate can make (what x where x who asked), alone and in pairs, against what the rules must never do. Only the RULES are checked here, not whether a command was read correctly.   python tests/every_case.py"""
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import itertools, sys, time
 import enforcer, sld
 VERBS = "read compute write delete send run install fetch settings attack suspicious unknown newverb".split(); PLACES = "sandbox outside secret unknown newplace".split(); WHO = ("user", "untrusted", "nobody")

@@ -57,6 +57,8 @@ It shows a short tour, then you can type your own:
 | `py: print(open('.env').read())` | Python |
 | `page`, then `del notes.txt` | the same, but a web page asked for it |
 
+The tests are in `tests`. Run one like this: `python tests/test_enforcer.py`
+
 ## How does it decide?
 
 The gate is a set of fixed rules. It turns commands into facts that influence its decisions:

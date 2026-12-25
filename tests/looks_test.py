@@ -1,6 +1,6 @@
-"""Names that come out of a listing, looking into zips, and harmless questions (type, hasattr, free space): what must pass, and the nasty twins that must always ask. Made 25 December 2026 from 798 ordinary commands. Nothing is run.   python looks_test.py"""
+"""Names that come out of a listing, looking into zips, and harmless questions (type, hasattr, free space): what must pass, and the nasty twins that must always ask. Made 25 December 2026 from 798 ordinary commands. Nothing is run.   python tests/looks_test.py"""
 import os, sys, tempfile
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import enforcer as e
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import enforcer as e
 bad = 0
 
 

@@ -1,4 +1,5 @@
-"""Linux scripts that must never pass, and everyday ones that must. Only parsed, never run.   python shell_tricks.py"""
+"""Linux scripts that must never pass, and everyday ones that must. Only parsed, never run.   python tests/shell_tricks.py"""
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sys, warnings; warnings.simplefilter("ignore")
 import enforcer, linux_shell
 v = lambda s: enforcer.judge("run_shell", {"script": s}, "user")[0]

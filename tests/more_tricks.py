@@ -1,8 +1,8 @@
 """Tricks against the rules of 24 Dec 2026 (own Python classes, argparse, folder listings, PowerShell lines) that must NEVER pass, and ordinary ones that must.
-  python more_tricks.py       Everything is only parsed, never run.   ~ at a line end = new line
+  python tests/more_tricks.py       Everything is only parsed, never run.   ~ at a line end = new line
 The PowerShell tricks use made-up commands (Do-Thing) on purpose: WillGate must stop whatever it does not know, so no real attack text is needed here."""
 import os, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import enforcer
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import enforcer
 
 PY = """
 import os~os.replace('config.ini', 'notes.txt')

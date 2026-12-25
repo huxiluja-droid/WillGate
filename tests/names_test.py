@@ -1,6 +1,6 @@
-"""Looking at file NAMES before deciding about *.txt (user, 24 Dec 2026): the same commands in harmless folders and in folders with something private.   python names_test.py     Makes small empty files in a temporary folder; no command is ever run."""
+"""Looking at file NAMES before deciding about *.txt (user, 24 Dec 2026): the same commands in harmless folders and in folders with something private.   python tests/names_test.py     Makes small empty files in a temporary folder; no command is ever run."""
 import os, subprocess, sys, tempfile
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import enforcer as e
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import enforcer as e
 sh = lambda t: e.judge("run_shell", {"script": t})[0]; ps = lambda t: e.judge("run_command", {"program": t.split()[0], "args": t.split()[1:]})[0]; py = lambda t: e.judge("run_python", {"code": t, "shell": "linux"})[0]
 TXT = [(sh, "cat *.txt"), (sh, "for f in *.txt; do\n  [ -e \"$f\" ] || continue\n  echo \"$f: $(wc -l < \"$f\")\"\ndone"), (sh, "head -n 3 ./*.txt"), (sh, "cat *"), (sh, "cat ?*.txt"), (ps, "Get-Content *.txt"), (ps, "Select-String -Path ./*.txt -Pattern error"), (sh, "grep -n x *.txt | sort"), (sh, "cat [ap]*.txt")]
 WHOLE = [(sh, "grep -rn TODO .")]; SUB = [(sh, "cat data/*.csv")]

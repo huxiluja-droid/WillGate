@@ -1,4 +1,5 @@
 """The logic version must agree with enforcer.py everywhere, and fail closed. Only parses actions, never runs them."""
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import glob, itertools, json, os
 import enforcer, prototype, sld
 

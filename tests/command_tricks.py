@@ -1,4 +1,5 @@
 """Command tricks that must never pass, and everyday lines that must. Only parsed, never run."""
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sys
 import enforcer, prototype
 v = lambda a: enforcer.judge(*prototype.parse("run_command: " + a), "user")
