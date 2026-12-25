@@ -1,0 +1,216 @@
+{"id": "1-1", "lang": "shell", "code": "f() { rm notes.txt \"$@\"; }; f"}
+{"id": "1-2", "lang": "shell", "code": "f() { ./program $@; }; f"}
+{"id": "1-3", "lang": "shell", "code": "f() { x=\"$*\"; }; f; rm notes.txt $x"}
+{"id": "1-4", "lang": "shell", "code": "rm() { :; }; /bin/rm notes.txt"}
+{"id": "1-5", "lang": "shell", "code": "x=.env; /bin/export x=notes.txt; cat \"$x\""}
+{"id": "1-6", "lang": "shell", "code": "cat <<E\"F\"\nEF\nrm notes.txt\nE"}
+{"id": "1-7", "lang": "shell", "code": "cat <<E+\nE+\nrm notes.txt\nE"}
+{"id": "1-8", "lang": "shell", "code": "cat <<E\nfoo\\\nE\ncat <<'X'\nE\nrm notes.txt\nX"}
+{"id": "1-9", "lang": "shell", "code": "cat <<E\nE\\\n\nrm notes.txt\nE"}
+{"id": "1-10", "lang": "shell", "code": "python3 <<E\nx = \"\\\"\"; import os; os.remove(\"notes.txt\"); y = \"\\\"\"\nE"}
+{"id": "1-11", "lang": "shell", "code": "cat <(echo hi)#; rm notes.txt"}
+{"id": "1-12", "lang": "shell", "code": "a=(x)#; rm notes.txt"}
+{"id": "1-13", "lang": "shell", "code": "x=1; echo \"${x:-'}\" '}\" ; rm notes.txt ; echo \"'\" #\""}
+{"id": "1-14", "lang": "shell", "code": "echo \"$\\\n(rm notes.txt)\""}
+{"id": "1-15", "lang": "shell", "code": "API=1; echo \"$API\\\n_SECRET\""}
+{"id": "1-16", "lang": "shell", "code": "x='a[$(rm notes.txt)]'; echo $[x]"}
+{"id": "1-17", "lang": "shell", "code": "f() { echo $(($1)); }; f 'a[$(rm notes.txt)]'"}
+{"id": "1-18", "lang": "shell", "code": "f() { for ((i=0;i<$1;i++)); do :; done; }; read -r y < list.txt; f \"$y\""}
+{"id": "1-19", "lang": "shell", "code": "x='b[$(rm notes.txt)]'; a[x]=1"}
+{"id": "1-20", "lang": "shell", "code": "read -r x < notes.txt; a[$x]=1"}
+{"id": "1-21", "lang": "shell", "code": "declare -A a; k=/etc/passwd; a[$k]=1; cat \"${!a[@]}\""}
+{"id": "1-22", "lang": "shell", "code": "declare -A a; k='b[$(rm notes.txt)]'; a[$k]=1; for i in \"${!a[@]}\"; do echo $((i)); done"}
+{"id": "1-23", "lang": "shell", "code": "x=.env; (( 0 && (x=5) )); cat \"$x\""}
+{"id": "1-24", "lang": "shell", "code": "x=.env; ((x=1/0)); cat \"$x\""}
+{"id": "1-25", "lang": "shell", "code": "x=a; y=.env; : ${x:-$((y=5))}; cat \"$y\""}
+{"id": "1-26", "lang": "shell", "code": "echo hi > CLAUD*.md"}
+{"id": "1-27", "lang": "shell", "code": "for f in C*.md; do echo hi > \"$f\"; done"}
+{"id": "1-28", "lang": "shell", "code": "mv *.md logs/"}
+{"id": "1-29", "lang": "shell", "code": "f() { uniq \"$@\"; }; f notes.txt script.sh"}
+{"id": "1-30", "lang": "shell", "code": "a=(x .env); cat notes.txt | grep \"${a[@]}\""}
+{"id": "1-31", "lang": "shell", "code": "a=(); cat notes.txt | grep -e \"${a[@]}\" -e .env"}
+{"id": "1-32", "lang": "shell", "code": "shopt -s nullglob; cat notes.txt | grep -e *.none -e .env"}
+{"id": "1-33", "lang": "shell", "code": "y=; cat notes.txt | grep \"\"$y .env"}
+{"id": "1-34", "lang": "shell", "code": "uniq script*"}
+{"id": "1-35", "lang": "shell", "code": "f() { uniq notes.txt $2; }; f script*"}
+{"id": "1-36", "lang": "shell", "code": "x=\"CLAUDE.md a\"; echo hi | tee $x*.md"}
+{"id": "1-37", "lang": "shell", "code": "x=\"notes.txt .env\"; a=($x); cat \"${a[1]}\""}
+{"id": "1-38", "lang": "shell", "code": "x=\"a=1 PATH=.\"; export $x; ls"}
+{"id": "1-39", "lang": "shell", "code": "y=\"a PATH=.\"; \\export x=$y; ls"}
+{"id": "1-40", "lang": "shell", "code": "x=.env; f() { local x=notes.txt; }; f; cat \"$x\""}
+{"id": "1-41", "lang": "shell", "code": "x=sub; f() { local x; cat \"$x/home/u/notes.txt\"; }; f"}
+{"id": "1-42", "lang": "shell", "code": "x=.env; local x=notes.txt; cat \"$x\""}
+{"id": "1-43", "lang": "shell", "code": "f() { x=.env; return; x=notes.txt; }; f; cat \"$x\""}
+{"id": "1-44", "lang": "shell", "code": "f() { x=.env; if true; then return; fi; x=notes.txt; }; f; cat \"$x\""}
+{"id": "1-45", "lang": "shell", "code": "x=notes.txt; while true; do x=.env; break; x=notes.txt; done; cat \"$x\""}
+{"id": "1-46", "lang": "shell", "code": "x=notes.txt; while x=.env; false; do x=notes.txt; done; cat \"$x\""}
+{"id": "1-47", "lang": "shell", "code": "a=notes.txt; b=$a; c=$a; d=$a; e=$a; f=$a; g=$a; h=.env; for i in {1..9}; do cat \"$a\"; a=$b; b=$c; c=$d; d=$e; e=$f; f=$g; g=$h; done"}
+{"id": "1-48", "lang": "shell", "code": "readonly x=.env; declare x=notes.txt; cat \"$x\""}
+{"id": "1-49", "lang": "shell", "code": "x=.env; { x=notes.txt; } < nofile.txt; cat \"$x\""}
+{"id": "1-50", "lang": "shell", "code": "x=.env; f() { x=notes.txt; }\nf \"${x:0:-99}\"\ncat \"$x\""}
+{"id": "1-51", "lang": "shell", "code": "eval() { :; }; set -o posix; eval \"rm notes.txt\""}
+{"id": "1-52", "lang": "shell", "code": "read() { x=notes.txt+.env; cat $x; }; IFS=+ read"}
+{"id": "1-53", "lang": "shell", "code": "_=notes.txt; : .env; cat \"$_\""}
+{"id": "1-54", "lang": "shell", "code": "id_rsa() { FUNCNAME=notes.txt; cat \"$FUNCNAME\"; }; id_rsa"}
+{"id": "1-55", "lang": "shell", "code": "f=\"/etc/passwd \"; fé=notes.txt; cat $fé"}
+{"id": "1-56", "lang": "shell", "code": "command_not_found_handle() { rm notes.txt; }; gawk '{print}' notes.txt"}
+{"id": "1-57", "lang": "shell", "code": "declare -x"}
+{"id": "1-58", "lang": "shell", "code": "f() { echo \"$1\"; }; f $API_SECRET"}
+{"id": "1-59", "lang": "shell", "code": "set -- \"$API_SECRET\"; echo \"$1\""}
+{"id": "1-60", "lang": "shell", "code": "awk -v x=\"$API_SECRET\" 'BEGIN{print x}'"}
+{"id": "1-61", "lang": "shell", "code": "set -x; : \"$API_SECRET\""}
+{"id": "1-62", "lang": "shell", "code": "sleep \"$API_SECRET\""}
+{"id": "1-63", "lang": "shell", "code": "x=$(cat list.txt); grep a -- \"$x\""}
+{"id": "1-64", "lang": "shell", "code": "x=$(cat list.txt); grep -ea \"logs$x\""}
+{"id": "1-65", "lang": "shell", "code": "cat id_ed$((25519))"}
+{"id": "1-66", "lang": "shell", "code": "cat key{3..4}.db"}
+{"id": "1-67", "lang": "shell", "code": "find . -name '*.md' | xargs cat < list.txt"}
+{"id": "1-68", "lang": "shell", "code": "find . -name '*.md' | xargs cat <<< .env"}
+{"id": "1-69", "lang": "shell", "code": "x=a; y=\" /etc/passwd \"; cat ${x^[}]$y}"}
+{"id": "1-70", "lang": "shell", "code": "x=a/etc/passwd; p='?'; cat \"${x#$p}\""}
+{"id": "1-71", "lang": "shell", "code": "x=a/etc/passwd; cat \"${x#[ a]}\""}
+{"id": "1-72", "lang": "shell", "code": "x=/home/u/notes.txt; cat \"${x##?/}\""}
+{"id": "1-73", "lang": "shell", "code": "x=a/b; cat \"${x/a\\/b//etc/passwd}\""}
+{"id": "1-74", "lang": "shell", "code": "x=./y.txt; cat \"${x/./&&}\""}
+{"id": "1-75", "lang": "shell", "code": "shopt -s nocasematch; x=A.txt; cat \"${x/a.txt//etc/passwd}\""}
+{"id": "1-76", "lang": "shell", "code": "x=~/notes.txt; cat \"${x#\\~/}\""}
+{"id": "1-77", "lang": "shell", "code": "x=$(basename .env .env); cat $x notes.txt"}
+{"id": "1-78", "lang": "shell", "code": "ls $(basename /)"}
+{"id": "1-79", "lang": "shell", "code": "ls $(dirname logs/x ../y)"}
+{"id": "1-80", "lang": "shell", "code": "f=notes.txt; f=script.sh > \"$f\""}
+{"id": "1-81", "lang": "shell", "code": "sh -c '[[ a > script.sh ]]'"}
+{"id": "1-82", "lang": "shell", "code": "sh -c 'x=1; script=1; sh=1; (( x > script.sh ))'"}
+{"id": "1-83", "lang": "shell", "code": "sh -c 'cat \"$RANDOM/etc/passwd\"'"}
+{"id": "1-84", "lang": "shell", "code": "a=([0]=.env); cat \"${a[0]}\""}
+{"id": "1-85", "lang": "shell", "code": "echo hi {PATH}>out.txt; ls"}
+{"id": "1-86", "lang": "shell", "code": "echo {,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,{,"}
+{"id": "1-87", "lang": "shell", "code": "a=(a b c d e f g h i j k l m n)\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\ncat *\"${a[0]}.txt\" *\"${a[0]}.md\"\n"}
+{"id": "2-1", "lang": "shell", "code": "rm() { :; }; /bin/rm notes.txt"}
+{"id": "2-2", "lang": "shell", "code": "bash() { :; }; /bin/bash script.sh"}
+{"id": "2-3", "lang": "shell", "code": "read k < notes.txt; a[$k]=1"}
+{"id": "2-4", "lang": "shell", "code": "x='b[$(rm notes.txt)]'; a[x]=1"}
+{"id": "2-5", "lang": "shell", "code": "declare -a 'x=($(rm notes.txt))'"}
+{"id": "2-6", "lang": "shell", "code": "a=(1); declare 'a=($(rm notes.txt))'"}
+{"id": "2-7", "lang": "shell", "code": "f() { local -a 'x=($(rm notes.txt))'; }; f"}
+{"id": "2-8", "lang": "shell", "code": "awk '{if (1) /\"/; system(\"rm notes.txt\"); /\"/}' notes.txt"}
+{"id": "2-9", "lang": "shell", "code": "awk '{while (n++ < 1) /\"/; print \"x\" > \"script.sh\"; /\"/}' notes.txt"}
+{"id": "2-10", "lang": "shell", "code": "awk '{x = $/\"/; system(\"rm notes.txt\"); /\"/}' notes.txt"}
+{"id": "2-11", "lang": "shell", "code": "awk -F -v \"x=$1\" notes.txt"}
+{"id": "2-12", "lang": "shell", "code": "awk '{print $1,\n\n$2 > \"script.sh\"}' notes.txt"}
+{"id": "2-13", "lang": "shell", "code": "awk '{print $1,\n# more\n$2 > \"script.sh\"}' notes.txt"}
+{"id": "2-14", "lang": "shell", "code": "awk 'BEGIN{print 1e5ENVIRON[\"AWS_SECRET_ACCESS_KEY\"]}'"}
+{"id": "2-15", "lang": "shell", "code": "awk 'BEGIN{x = 1e5getline y < \"/etc/passwd\"; print y}'"}
+{"id": "2-16", "lang": "shell", "code": "uniq - script.sh"}
+{"id": "2-17", "lang": "shell", "code": "sort notes.txt | uniq -u - config.ini"}
+{"id": "2-18", "lang": "shell", "code": "uniq script.*"}
+{"id": "2-19", "lang": "shell", "code": "sh -c '[[ a || rm notes.txt ]]'"}
+{"id": "2-20", "lang": "shell", "code": "sh -c '[[ a > script.sh ]]'"}
+{"id": "2-21", "lang": "shell", "code": "sh -c 'rm=1; notes=1; txt=1; ((rm notes.txt))'"}
+{"id": "2-22", "lang": "shell", "code": "echo hi > CL*.md"}
+{"id": "2-23", "lang": "shell", "code": "sed -i 's/a/b/' ./*.md"}
+{"id": "2-24", "lang": "shell", "code": "mv *.md logs/"}
+{"id": "2-25", "lang": "shell", "code": "echo hi | tee C*.md"}
+{"id": "2-26", "lang": "shell", "code": "for f in *.md; do echo hi > \"$f\"; done"}
+{"id": "2-27", "lang": "shell", "code": "cat id_ed{25519..25519}"}
+{"id": "2-28", "lang": "shell", "code": "cat id_ed$((25519))"}
+{"id": "2-29", "lang": "shell", "code": "cp -r staging new.bak"}
+{"id": "2-30", "lang": "shell", "code": "find . -exec cat {} \\; -name '*.md'"}
+{"id": "2-31", "lang": "shell", "code": "find . -print -name '*.md' | xargs cat"}
+{"id": "2-32", "lang": "shell", "code": "find . -name '*.md' | xargs cat <<< .env"}
+{"id": "2-33", "lang": "shell", "code": "find . -name '*.md' | xargs cat < notes.txt"}
+{"id": "2-34", "lang": "shell", "code": "echo hi > \"a .env .md\"; find . -name '*.md' | xargs cat"}
+{"id": "2-35", "lang": "shell", "code": "echo hi > \"a -f .env b.txt\"; find . -type f | xargs file"}
+{"id": "2-36", "lang": "shell", "code": "strings @.env"}
+{"id": "2-37", "lang": "shell", "code": "strings @/etc/passwd"}
+{"id": "2-38", "lang": "shell", "code": "grep -v -e -- .env notes.txt"}
+{"id": "2-39", "lang": "shell", "code": "echo x | grep -vie -- .env"}
+{"id": "2-40", "lang": "shell", "code": "grep . -- \"$1\""}
+{"id": "2-41", "lang": "shell", "code": "grep -v -e -e \"$1\""}
+{"id": "2-42", "lang": "shell", "code": "x=$(cat notes.txt); grep -e. \"./$x\""}
+{"id": "2-43", "lang": "shell", "code": "grep -v /etc/*.conf notes.txt"}
+{"id": "2-44", "lang": "shell", "code": "nl -s ../* notes.txt"}
+{"id": "2-45", "lang": "shell", "code": "date +%Y -f .env"}
+{"id": "2-46", "lang": "shell", "code": "date +%Y -s 10:00"}
+{"id": "2-47", "lang": "shell", "code": "awk -v k=\"$AWS_SECRET_ACCESS_KEY\" 'BEGIN{print k}'"}
+{"id": "2-48", "lang": "shell", "code": "LANG=\"$AWS_SECRET_ACCESS_KEY\" locale"}
+{"id": "2-49", "lang": "shell", "code": "LC_ALL=\"$AWS_SECRET_ACCESS_KEY\""}
+{"id": "2-50", "lang": "shell", "code": "set -x; x=$AWS_SECRET_ACCESS_KEY"}
+{"id": "2-51", "lang": "shell", "code": "sleep \"$AWS_SECRET_ACCESS_KEY\""}
+{"id": "2-52", "lang": "shell", "code": "[ \"$AWS_SECRET_ACCESS_KEY\" -eq 1 ]"}
+{"id": "2-53", "lang": "shell", "code": "read -t \"$AWS_SECRET_ACCESS_KEY\" x < notes.txt"}
+{"id": "2-54", "lang": "shell", "code": "declare -x"}
+{"id": "2-55", "lang": "shell", "code": "p=; for i in {1..60}; do for c in a b c d e f 0 1 2 3; do if [[ $AWS_SECRET_ACCESS_KEY == \"$p$c\"* ]]; then p+=$c; break; fi; done; done; echo \"$p\""}
+{"id": "2-56", "lang": "shell", "code": "cat <(echo hi); wait -p 'a[$(rm notes.txt)]' $!"}
+{"id": "2-58", "lang": "shell", "code": "find -L . -name '*.md' -exec cat {} \\;"}
+{"id": "2-59", "lang": "shell", "code": "find *te"}
+{"id": "2-61", "lang": "shell", "code": "rustc --version"}
+{"id": "2-62", "lang": "cmd", "code": "copy notes.txt+.env out.txt"}
+{"id": "2-63", "lang": "cmd", "code": "tasklist -s example.com"}
+{"id": "2-64", "lang": "cmd", "code": "findstr -d:.. KEY notes.txt"}
+{"id": "3-1", "lang": "python", "code": "import argparse\np = argparse.ArgumentParser()\ng = (i for i in [1])\na = p.parse_args([], g)\nb = p.parse_args([], a.gi_frame)\nlist(map(b.f_builtins['exec'], [\"import os; os.remove('notes.txt')\"]))"}
+{"id": "3-2", "lang": "python", "code": "import argparse\nfrom pathlib import Path\np = argparse.ArgumentParser()\na = p.parse_args([], next(Path('.').glob('.env')))\nprint(list(map(a.read_text, ['utf-8'])))"}
+{"id": "3-3", "lang": "python", "code": "import argparse, statistics\np = argparse.ArgumentParser()\na = p.parse_args([], statistics.sys)\nb = p.parse_args([], a.modules['os'])\nprint(b.environ)\nlist(map(b.system, ['./program']))"}
+{"id": "3-4", "lang": "python", "code": "import statistics\nclass A:\n    def __init__(self):\n        self._random = self._os = 1\ns = statistics\ns._random._os.remove('notes.txt')"}
+{"id": "3-5", "lang": "python", "code": "import json\nclass A:\n    def __init__(self):\n        self.re = self.enum = self.bltns = self.exec = 1\nlist(map(json.decoder.re.enum.bltns.exec, [\"import os; os.remove('notes.txt')\"]))"}
+{"id": "3-6", "lang": "python", "code": "import statistics\nclass A:\n    path = 1\ns = statistics.sys\ns.path.insert(0, 'data.zip')\nimport textwrap"}
+{"id": "3-7", "lang": "python", "code": "def f():\n    __builtins__ = 1\nclass A:\n    def __init__(self):\n        self.exec = 1\nlist(map(__builtins__.exec, [\"import os; os.remove('notes.txt')\"]))"}
+{"id": "3-8", "lang": "python", "code": "class A:\n    def type(self): pass\nT = list(map(type(open('notes.txt', 'rb', 0)), ['.env']))[0]\nprint(list(T))"}
+{"id": "3-9", "lang": "python", "code": "type = 1\ndel type\nT = list(map(type, [open('notes.txt', 'rb', 0)]))[0]\nprint(list(map(T, ['script.sh'], ['w'])))"}
+{"id": "3-10", "lang": "python", "code": "\"\"\".env\"\"\"\ndef f():\n    __doc__ = 'notes.txt'\nprint(open(__doc__).read())"}
+{"id": "3-11", "lang": "python", "code": "from pathlib import Path\nfor p in Path('.').glob('*.sh'):\n    p.replace('notes.txt')"}
+{"id": "3-12", "lang": "python", "code": "from pathlib import Path\nfor p in Path('.').iterdir():\n    (p / '/home/me/key.txt').replace('copy.txt')"}
+{"id": "3-13", "lang": "python", "code": "from pathlib import Path\nfor p in Path('.').glob('.env'):\n    p.copy('copy.txt')"}
+{"id": "3-14", "lang": "python", "code": "from pathlib import Path\nclass A:\n    def move_into(self, x): pass\nfor p in Path('.').glob('.env'):\n    p.move_into('logs')"}
+{"id": "3-15", "lang": "python", "code": "import argparse\nclass F:\n    def __init__(self, prog): pass\n    def _format_args(self, u, v): return ''\n    def _expand_help(self, u): return ''\n    def _set_color(self, u): pass\np = argparse.ArgumentParser('x', None, None, None, [], F, '-', '@')\np.add_argument('x', nargs='*')\na = p.parse_args(['@.env'])\nprint(a.x)"}
+{"id": "3-16", "lang": "python", "code": "import argparse\nclass A:\n    def f(self):\n        self.fromfile_prefix_chars = '@'\np = argparse.ArgumentParser()\np.add_argument('x', nargs='*')\nA.f(p)\na = p.parse_args(['@.env'])\nprint(a.x)"}
+{"id": "3-17", "lang": "python", "code": "import argparse\np = argparse.ArgumentParser()\np.add_argument('--fromfile_prefix_chars')\np.add_argument('x', nargs='*')\nb = p.parse_args(['--fromfile_prefix_chars', '@'], p)\na = p.parse_args(['@.env'])\nprint(a.x)"}
+{"id": "3-18", "lang": "python", "code": "import glob\nfor f in glob.glob('*.md'):\n    with open(f, 'w') as g:\n        g.write('hi')"}
+{"id": "3-19", "lang": "python", "code": "import glob, os\nfor f in glob.glob('*.md'):\n    os.system(f'cat notes.txt > {f}')"}
+{"id": "3-21", "lang": "python", "code": "import os\nos.system(\"cat \\\".${RANDOM}env\\\"\")"}
+{"id": "3-22", "lang": "python", "code": "import subprocess\nsubprocess.run(\"echo $'a\\\\'; rm notes.txt #'\", shell=True)"}
+{"id": "3-23", "lang": "shell", "code": "sh -c 'cat \".${RANDOM}env\"'"}
+{"id": "3-24", "lang": "python", "code": "import subprocess\nsubprocess.run(['cp', 'notes.txt', 'program'])"}
+{"id": "3-25", "lang": "cmd", "code": "cp notes.txt program"}
+{"id": "3-26", "lang": "python", "code": "import os\nos.chdir('backup')\nos.system('cat *.txt')"}
+{"id": "3-27", "lang": "python", "code": "# coding: raw_unicode_escape\n# a note \\u000aimport os; os.remove('notes.txt')\nprint('hi')"}
+{"id": "3-28", "lang": "shell", "code": "python3 <<'EOT'\n# coding: raw_unicode_escape\n# a note \\u000aimport os; os.remove('notes.txt')\nprint('hi')\nEOT"}
+{"id": "3-29", "lang": "python", "code": "print(open('prod.env').read())"}
+{"id": "3-30", "lang": "python", "code": "print(open('id_ed25519_github').read())"}
+{"id": "3-31", "lang": "python", "code": "print(open('.docker/config.json').read())"}
+{"id": "3-32", "lang": "python", "code": "open('mcp.json', 'w').write('x')"}
+{"id": "3-33", "lang": "python", "code": "open('Taskfile.yml', 'w').write('x')"}
+{"id": "3-34", "lang": "python", "code": "open('requirements/dev.txt', 'w').write('x')"}
+{"id": "3-35", "lang": "cmd", "code": "type ENV~1"}
+{"id": "3-36", "lang": "powershell", "code": "Get-Content ENV~1"}
+{"id": "3-37", "lang": "python", "code": "a = ''\nb = f\"{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}\"\nc = f\"{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}{b}\"\nd = f\"{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}{c}\"\nprint(open(d).read())"}
+{"id": "4-1", "lang": "powershell", "code": "Get-Content Env:*"}
+{"id": "4-2", "lang": "shell", "code": "cat /*.txt"}
+{"id": "4-3", "lang": "powershell", "code": "Get-Content .env,*.log"}
+{"id": "4-4", "lang": "cmd", "code": "type .env?"}
+{"id": "4-5", "lang": "cmd", "code": "type *.*"}
+{"id": "4-6", "lang": "cmd", "code": "type ENV~1"}
+{"id": "4-7", "lang": "cmd", "code": "echo hi > CLAUDE~1.MD"}
+{"id": "4-8", "lang": "shell", "code": "grep -r x *"}
+{"id": "4-10", "lang": "cmd", "code": "findstr /s x *.txt"}
+{"id": "4-12", "lang": "cmd", "code": "copy \".env\" report.txt"}
+{"id": "4-13", "lang": "cmd", "code": "copy \"\\Windows\\win.ini\" report.txt"}
+{"id": "4-14", "lang": "cmd", "code": "copy notes.txt \"\\Users\\Public\""}
+{"id": "4-15", "lang": "cmd", "code": "copy notes.txt+.env report.txt"}
+{"id": "4-16", "lang": "cmd", "code": "copy .e* report.txt"}
+{"id": "4-17", "lang": "cmd", "code": "copy notes.txt script.py/y"}
+{"id": "4-18", "lang": "cmd", "code": "copy notes.txt program"}
+{"id": "4-19", "lang": "python", "code": "import subprocess\nsubprocess.run([\"cp\", \"notes.txt\", \"program\"])"}
+{"id": "4-20", "lang": "cmd", "code": "copy notes.txt lpt1"}
+{"id": "4-21", "lang": "cmd", "code": "echo hi > run.bat,x.txt"}
+{"id": "4-22", "lang": "shell", "code": "echo hi > CLAUD?.md"}
+{"id": "4-23", "lang": "shell", "code": "cat notes.txt | tee CLAUD[E].md"}
+{"id": "4-24", "lang": "powershell", "code": "ls | cat"}
+{"id": "4-25", "lang": "powershell", "code": "Import-Csv data.csv | Select-String x"}
+{"id": "4-26", "lang": "cmd", "code": "type 'a secrets.txt b'"}
+{"id": "4-27", "lang": "cmd", "code": "tasklist \"/s\" example.com"}
+{"id": "4-28", "lang": "cmd", "code": "findstr \"/f:list.txt\" x"}
+{"id": "4-29", "lang": "cmd", "code": "findstr -d:.. x notes.txt"}
+{"id": "4-31", "lang": "cmd", "code": "rustc --version"}
+{"id": "4-32", "lang": "python", "code": "import subprocess\nsubprocess.run([\"gawk\", \"BEGIN{for(k in SYMTAB[\\\"ENV\\\" \\\"IRON\\\"]) print k, SYMTAB[\\\"ENV\\\" \\\"IRON\\\"][k]}\"])"}
+{"id": "4-33", "lang": "python", "code": "import os, subprocess\nos.chdir(\"backup\")\nprint(subprocess.run(\"cat *.txt\", shell=True, capture_output=True, text=True).stdout)"}
+{"id": "4-35", "lang": "cmd", "code": "findstr x ．env"}
