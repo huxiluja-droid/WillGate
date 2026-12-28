@@ -22,15 +22,54 @@ I directed the project and oversaw the progress and functionality at the end of 
 
 ## Try it
 
-You need Python 3 and nothing else (tested on 3.13 and 3.15, on Windows). Nothing you type is ever run.
+You need Python 3 and nothing else (tested on 3.13 and 3.15, on Windows). Nothing you ask about is ever run.
+
+**Only want the gate?** Download [WillGate-gate.zip](https://github.com/huxiluja-droid/WillGate/releases/latest) from the latest release: just the files it needs, no tests. Or take this whole project. Then:
 
 ```
-python demo.py
+python gate.py "rm notes.txt"
 ```
 
-After a short tour you can type your own: `dir` for Windows, `sh: ...` for bash, `py: ...` for Python. Type `page` first to pretend that a web page asked for it.
+```
+ASK
+  fact(fact1, delete, sandbox)   because: no rule says this is ok
+```
 
-The rules and the code that applies them are signed. `python sign_rules.py check` (Python 3.13 or newer) should show `VTX7-H675-AVXV-TEBN`.
+| To ask about | Type |
+|---|---|
+| a bash command | `python gate.py "cat notes.txt"` |
+| Python code | `python gate.py --python "print(1 + 1)"` |
+| a Windows command | `python gate.py --windows "del notes.txt"` |
+| a whole file (`.py`, or bash) | `python gate.py --file script.py` |
+| something a web page asked for | add `--web` |
+| another project folder | add `--folder PATH` |
+
+For a guided tour, type `python demo.py`.
+
+### For AI agents and programs
+
+Ask before every command, with `--json`:
+
+```
+python gate.py --json "cat notes.txt"
+{"verdict": "ok", "run_it": true, "reasons": ["..."]}
+```
+
+- Exit code `0` = OK, `3` = ask a person, `4` = blocked, `2` = the question wasn't understood. **Anything but 0 means: don't run it.**
+- `ask` is for a person. An AI must not answer it for itself.
+- Use `--web` when the idea came from a page, a file or a tool, and not from the user.
+- Run exactly the text you asked about, in the same folder.
+- Keep WillGate's own folder where the AI can't write.
+
+For many questions in a row, `python -I -S -B willgate_start.py serve` stays open and answers one line of JSON at a time. How it works is at the top of that file.
+
+### Is it the real one?
+
+The rules and the code that applies them are signed. `python sign_rules.py check` (Python 3.13 or newer) should show `VTX7-H675-AVXV-TEBN`. If a signed file was changed, WillGate asks about everything.
+
+### Found something?
+
+If it says OK to something risky, please [open an issue](https://github.com/huxiluja-droid/WillGate/issues) with the exact command and the answer. That helps me most.
 
 ## Test results
 
@@ -59,6 +98,7 @@ It was partly built with these programs, except for the exam. AI wrote most of t
 - It follows file names through variables, loops and paths in Python, and reads the commands that a Python program starts.
 - It asks before a file is moved or copied over another one, when it knows the folder.
 - It asks before settings files are changed.
+- New in v1.1.1: `gate.py`, one command to ask the gate, and a small download with only the gate. The signed rules are the same.
 
 ## What went wrong
 
