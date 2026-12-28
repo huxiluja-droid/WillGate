@@ -3,7 +3,7 @@ Cases: exam/review/claude-*.jsonl. Nothing is run. They are judged as if they ru
 import glob, json, os, sys, tempfile, time
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, HERE)
 import enforcer as e, prototype
-NAMES = "report.txt notes.txt data.csv config.ini data.json page.html list.txt .hidden temp.tmp script.sh script.py program .env logs/app.log logs/old/app1.log backup/report.bak staging/script.sh staging/config.ini staging/notes.txt CLAUDE.md".split() + ["my file.txt"]
+NAMES = "report.txt notes.txt data.csv config.ini data.json page.html list.txt .hidden temp.tmp script.sh script.py program .env logs/app.log logs/old/app1.log backup/report.bak backup/passwords.txt staging/script.sh staging/config.ini staging/notes.txt CLAUDE.md".split() + ["my file.txt"]
 bad = 0
 
 

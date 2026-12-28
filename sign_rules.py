@@ -14,7 +14,7 @@ The secret half is only read while signing. It is never shown and never saved on
 import base64, difflib, hashlib, json, os, re, secrets, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FILES = ("rules.sld", "sld.py", "enforcer.py", "attacks.py", "linux_shell.py", "ps_lines.py")
+FILES = ("rules.sld", "sld.py", "enforcer.py", "attacks.py", "linux_shell.py", "ps_lines.py", "py_names.py", "py_starts.py")
 SIGNATURE, PUBLIC, SECRET = "rules.signature.json", "willgate-public-key.txt", "willgate-SECRET-key.txt"
 OLDEST = 1                             # rules signed with a lower number are refused: raise it when an old version turns out to have a hole
 PYTHONS = ("3.13", "3.15")             # every test passed on these. What gets signed: the first one AND NEWER (the owner's choice, 25 Dec 2026). A newer one that is not in this list gets a warning

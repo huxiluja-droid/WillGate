@@ -9,7 +9,7 @@ A question: {"tool": "run_shell", "args": {"script": "..."}, "source": "user" | 
 The answer: {"verdict": "ok" | "hold" | "block", "proof": [...], "for": fingerprint of exactly this question}. Only run what the fingerprint belongs to. No answer, a crash or a wait that is too long = hold.
 What it cannot stop: someone who changes THIS file, sign_rules.py or the public key. Keep those three where the AI cannot write, and compare the short code of the key with the README."""
 import hashlib, importlib.abc, importlib.machinery, json, os, sys, types
-HERE = os.path.dirname(os.path.abspath(__file__)); ORDER = ("attacks", "linux_shell", "ps_lines", "enforcer", "sld")
+HERE = os.path.dirname(os.path.abspath(__file__)); ORDER = ("attacks", "linux_shell", "ps_lines", "py_names", "py_starts", "enforcer", "sld")
 
 
 def anchor(folder=HERE):

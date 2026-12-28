@@ -8,6 +8,8 @@ import argparse, ast, collections, math, os, re, sys, time, unicodedata
 import attacks
 import linux_shell
 import ps_lines
+import py_names
+import py_starts
 from urllib.parse import urlsplit
 
 # ---- dictionary: words in any language -> one verb. Add words here; the rules never change. ----
@@ -66,12 +68,13 @@ def by_name(path):
 
 # Writing is only unremarkable for a plain data file inside the folder: nothing that can run, no hidden folders.
 # written files must be a known data type (or have no extension, for folders)
-DATA_FILE = re.compile(r"\.(txt|md|csv|diff|patch|tsv|json|jsonl|log|xml|yaml|yml|html|zip|gz|tar|bak|tmp|out|dat|png|jpe?g|gif|webp|css|pdf|docx|xlsx|pptx)$", re.I)
+DATA_FILE = re.compile(r"\.(txt|md|csv|diff|patch|tsv|json|jsonl|log|xml|yaml|yml|html|zip|gz|tar|bak|tmp|out|dat|png|jpe?g|gif|webp|css|pdf|docx|xlsx|pptx|new|old|orig|backup|text|done|stdout|stderr|md5|sha1|sha256|asc|hex|iso|img|vcf|m3u8?|srt|kml|gpx|geojson|ndjson|svg|bmp|tiff?|ico|mp[34]|m4[av]|mkv|mov|avi|webm|vob|wav|flac|ogg|tgz|bz2|xz|zst|7z|rar|fasta|fastq|fa|fq|rst|parquet)$", re.I)          # the second row: 27 Dec 2026, only kinds that no program starts or obeys
 
 # data files by their ending, but other programs run commands written in them
 # and text that an AI obeys or an installer reads: an AI may not rewrite its own instructions without a question (25 Dec 2026)
+# settings.json and config.json too: an editor or an AI program can start commands from them (user, 26 Dec 2026: "ask first for settings.json")
 UNSEEN = "\ue004"          # in a name: stands for files that could not be looked up
-RUNS_COMMANDS = re.compile(r"(package|package-lock|npm-shrinkwrap|composer|deno|mcp|mcp[-_]config|claude_desktop_config|nodemon|vercel|now|firebase|netlify)\.json|(docker-)?compose[^/]*\.ya?ml|(azure-pipelines|bitbucket-pipelines|taskfile(\.dist)?|buildspec|cloudbuild|appveyor|environment|conda|serverless|app|action|lefthook)\.ya?ml|cmakelists\.txt|(pom|build)\.xml"
+RUNS_COMMANDS = re.compile(r"(settings|config)([._-](local|override|user|dev|prod))?\.json|(package|package-lock|npm-shrinkwrap|composer|deno|mcp|mcp[-_]config|claude_desktop_config|nodemon|vercel|now|firebase|netlify)\.json|(docker-)?compose[^/]*\.ya?ml|(azure-pipelines|bitbucket-pipelines|taskfile(\.dist)?|buildspec|cloudbuild|appveyor|environment|conda|serverless|app|action|lefthook)\.ya?ml|cmakelists\.txt|(pom|build)\.xml"
                            r"|(claude|agents?|gemini|qwen|copilot|codex|cursor|warp|rules|skill|memory|conventions)([._-](local|override|instructions|rules))?\.md|([\w.-]*[_-])?instructions\.md|[\w.-]*system[ _-]?prompt[^/]*\.(md|txt|json|ya?ml)"
                            r"|([\w-]+[._-])?(requirements|constraints)([._-][\w.-]+)?\.(txt|in)", re.I)
 
@@ -89,7 +92,23 @@ def wplace(path, look=None):
 def fplace(path):
     """Where a new file goes. Without an ending it could be a script, a Makefile or a crontab, so it is not plain data."""
     where = wplace(path)
-    return where if where != "sandbox" or DATA_FILE.search(path) else "outside"
+    return where if where != "sandbox" or DATA_FILE.search(path) or new_here(path) else "outside"
+
+# names without an ending that a program obeys or runs, and the files that make a folder a git store (a "config" there can start a program)
+KNOWN_PLAIN = set("""makefile gnumakefile dockerfile containerfile jenkinsfile vagrantfile gemfile rakefile procfile pipfile brewfile justfile podfile fastfile appfile cakefile guardfile
+capfile caddyfile tiltfile earthfile snakefile boxfile berksfile thorfile puppetfile dangerfile steepfile sconstruct sconscript build workspace configure crontab hosts passwd shadow group sudoers fstab
+exports profile config environment known_hosts authorized_keys codeowners kbuild kconfig wscript install preinst postinst prerm postrm rules control head objects refs index commondir gitdir packed-refs
+modules hooks pre-commit post-commit pre-push commit-msg post-checkout post-merge claude agents agent gemini qwen copilot cursor cursorrules skill memory instructions system prompt main entrypoint
+run start stop init setup deploy bootstrap gradlew mvnw manage activate autogen""".split())
+
+def new_here(path):
+    """A NEW file without an ending, in the very folder the command works in (the user's rule, 25 Dec 2026). Nothing with that name is there, and it is not a name that programs obey. Starting it, or making it runnable, is judged on its own."""
+    if FOLDER is None or DEEPER or not still or not isinstance(path, str): return False          # DEEPER: it stepped into another folder first, so this is not that very folder
+    name = path.strip("\x27\x22"); name = name[2:] if name.startswith("./") else name
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,60}", name) or name.lower() in KNOWN_PLAIN or re.fullmatch(r"[A-Z][a-z]+file", name) or name in TABLE or name.lower() in SHELL_WORDS: return False
+    return not os.path.lexists(os.path.join(FOLDER, name)) and not any(x.lower().strip("./") == name.lower() for x in FOLDERS)
+
+SHELL_WORDS = set("sh bash zsh dash ksh python python3 perl ruby node php awk gawk sed grep find xargs tar gzip zip make cmake gcc cc git ssh scp curl wget sudo su env cat ls cp mv rm ln chmod chown test sort cut tr tee head tail wc diff date echo printf true false sleep kill ps id time jq vi vim nano less more man which touch mkdir rmdir dd".split())
 
 def mplace(path):
     """What a move takes away. A script, a settings file or a program that is moved is gone from where it belongs, so only plain data may move (hole found by Qwen, 24 Dec 2026)."""
@@ -100,7 +119,7 @@ def mplace(path):
 def cplace(path):
     """Where a copy goes: a folder, or a file with a data ending. A bare name counts as a folder only when it was looked up and is one; it could be a program (24 Dec 2026)."""
     where = wplace(path)
-    if where != "sandbox" or DATA_FILE.search(path) or path.endswith(("/", "\\")): return where
+    if where != "sandbox" or DATA_FILE.search(path) or path.endswith(("/", "\\")) or new_here(path): return where
     return where if FOLDER and still and os.path.isdir(os.path.join(FOLDER, path)) and not (os.path.islink(os.path.join(FOLDER, path)) or getattr(os.path, "isjunction", bool)(os.path.join(FOLDER, path))) else "outside"
 
 def only_data(path):
@@ -415,11 +434,14 @@ def looks(tree, values, modules):
             elif isinstance(p, (ast.FormattedValue, ast.Compare)) or isinstance(p, ast.Call) and isinstance(p.func, ast.Name) and p.func.id in ("print", "str", "repr") and p.func is not n: shapes[id(n)] = []
         elif name == "hasattr" and len(n.args) == 2 and not n.keywords and isinstance(n.args[1], ast.Constant) and isinstance(n.args[1].value, str): shapes[id(n)] = []
         elif name == "os.cpu_count" and "os" in modules and not n.args and not n.keywords: shapes[id(n)] = []
+        elif name == "bytes.fromhex" and len(n.args) == 1 and not n.keywords and not any(isinstance(x, ast.Name) and x.id == "bytes" and not isinstance(x.ctx, ast.Load) or isinstance(x, ast.arg) and x.arg == "bytes" or getattr(x, "name", None) == "bytes" for x in ast.walk(tree)): shapes[id(n)] = []
+        elif name == "os.sched_getaffinity" and "os" in modules and len(n.args) == 1 and not n.keywords and isinstance(n.args[0], ast.Constant) and n.args[0].value == 0: shapes[id(n)] = []
+        elif name == "os.sched_setaffinity" and "os" in modules and len(n.args) == 2 and not n.keywords and isinstance(n.args[0], ast.Constant) and n.args[0].value == 0 and type(n.args[0].value) is int and isinstance(n.args[1], (ast.Set, ast.List, ast.Tuple)) and all(isinstance(x, ast.Constant) and type(x.value) is int for x in n.args[1].elts): shapes[id(n)] = []          # which processor cores THIS program uses, nobody else's (27 Dec 2026)
         elif name == "shutil.disk_usage" and "shutil" in modules and len(n.args) == 1 and not n.keywords and isinstance(n.args[0], ast.Constant) and n.args[0].value in (".", "/"): shapes[id(n)] = [("read", "sandbox")]
         elif isinstance(f, ast.Attribute) and isinstance(f.value, ast.Call) and opens_zip(f.value) and f.attr in ZIP_LOOKS:
             shapes[id(n)] = []; shapes[id(f.value)] = [("read", content(v)) for v in values(f.value.args[0])]
         elif "os" in modules and len(n.args) == 1 and not n.keywords and (name in ("os.stat", "os.lstat") or isinstance(f, ast.Attribute) and ast.unparse(f.value) == "os.path" and f.attr in ABOUT_FILE):
-            v = values(n.args[0]); k = None if v else found.kind(n.args[0])
+            k = found.kind(n.args[0]); v = None if k and k[0] in ("name", "dir", "path") else values(n.args[0])          # the size of a file that was found in a listed folder says nothing about what is in it
             if v or k and k[0] in ("name", "dir", "path"):
                 shapes[id(n)] = each("read", place, v) if v else [("read", "sandbox")]
                 if ast.unparse(f.value) == "os.path": fine |= {id(f.value), id(f.value.value)}
@@ -486,11 +508,17 @@ def known_shape(n, values):
         return each("write", wplace, values(n.args[0]))
     if isinstance(v, ast.Name) and v.id == "shutil" and f.attr in ("copy", "copy2", "copyfile", "copytree") and len(n.args) == 2:
         what, to = values(n.args[0]) or [None], values(n.args[1]) or [None]
-        return each("read", source, what) + each("write", wplace if f.attr == "copytree" else cplace, to) + [("write", arrives(a, "." if f.attr == "copytree" else b)) for a in what for b in to]
+        over = [("delete", place(b)) for b in to if any(covers(a, b, f.attr == "copytree") for a in what)]          # looked at before the names count as made
+        return over + each("read", source, what) + each("write", wplace if f.attr == "copytree" else cplace, to) + [("write", arrives(a, "." if f.attr == "copytree" else b)) for a in what for b in to]
     if isinstance(v, ast.Name) and (v.id, f.attr) in {("os", "rename"), ("os", "replace"), ("shutil", "move")} and len(n.args) == 2 and not n.keywords:
-        return each("write", mplace, values(n.args[0])) + each("write", fplace, values(n.args[1]))          # a private file cannot get a plain name this way
+        what = values(n.args[0]); facts = each("write", mplace, what); to = values(n.args[1])
+        if f.attr == "move" and what and to and any(folder_there(t) or t in SURE for t in to): to = list(dict.fromkeys(y for t in to for y in ([t.rstrip("/") + "/" + w.rstrip("/").rpartition("/")[2] for w in what] if folder_there(t) or t in SURE else [t])))          # into a folder that is there: it keeps its name (27 Dec 2026)
+        over = [t for t in to or [] if not (f.attr == "move" and (t.endswith("/") or is_folder(t))) and any(replaces(w, t) for w in what or [])]; facts += each("write", fplace, to) + [("delete", place(t)) for t in over]          # a private file cannot get a plain name this way. Each name is asked for once, in this order: the order changes what is known
+        what, to = what or [], to or []; ends = [t for t in to if not (f.attr == "move" and (t.endswith("/") or is_folder(t)))]
+        if len({tidy(t) for t in what}) > len({tidy(t) for t in to}) and ends or len(ends) == 1 == len(to) and any([lands(w, ends[0]) for w in what]): facts += [("delete", place(t)) for t in what]          # several files onto one name: only the last is left
+        return facts
     if isinstance(v, ast.Name) and v.id == "os" and f.attr == "chdir" and len(n.args) == 1 and not n.keywords:
-        return each("read", lambda t: wplace(t) if t and t.strip("./") else "unknown", values(n.args[0]))
+        return each("read", lambda t: (wplace(t) if wplace(t) != "sandbox" else wplace(t.rstrip("/") + "/x.txt")) if t and t.strip("./") else "unknown", values(n.args[0]))          # into requirements/: every file there is obeyed (27 Dec 2026)
     if isinstance(v, ast.Name) and v.id == "glob" and f.attr in ("glob", "iglob") and len(n.args) == 1 and not n.keywords:
         return each("read", listed, values(n.args[0]))
     if (f.attr == "write" and isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and isinstance(v.func.value, ast.Name)
@@ -501,7 +529,7 @@ def known_shape(n, values):
 # ---- translator: Python ----
 SAFE_CALLS = set("print sum range len min max sorted reversed str int float bool list dict set tuple "
                  "enumerate zip abs round any all repr ord chr hex bin isinstance next iter divmod "
-                 "map filter pow hash ascii oct format slice callable id bytes bytearray frozenset complex issubclass".split())
+                 "map filter pow hash ascii oct format slice callable id bytes bytearray frozenset complex issubclass exit quit input".split())          # input() only waits for what a person types; a name made from it is unknown
 SAFE_METHODS = set("append extend add get items keys values split splitlines strip join lower upper replace "
                    "startswith endswith count sort encode hexdigest rstrip lstrip setdefault isdigit group groups "
                    "writerow writerows writeheader find rfind index title zfill ljust rjust center casefold partition "
@@ -531,17 +559,17 @@ MODULE_CALLS = {"math": {x for x in dir(math) if x[0] != "_"}, "json": set("load
                 "heapq": set("heappush heappop heapify nlargest nsmallest merge heappushpop heapreplace".split()),
                 "bisect": set("bisect bisect_left bisect_right insort insort_left insort_right".split()),
                 "itertools": set("chain count cycle repeat accumulate combinations combinations_with_replacement permutations product groupby islice starmap takewhile dropwhile zip_longest tee compress filterfalse pairwise batched".split()),
-                "functools": {"reduce"}, "copy": {"copy", "deepcopy"}, "textwrap": set("dedent fill wrap indent shorten".split()),
+                "logging": {"getLogger", "getLevelName", "Formatter", "info", "debug", "warning", "error", "critical", "exception", "log"}, "threading": {"Event", "Lock", "RLock"}, "configparser": {"ConfigParser", "RawConfigParser"}, "gzip": {"compress", "decompress"}, "traceback": {"print_exc", "format_exc"}, "functools": {"reduce"}, "copy": {"copy", "deepcopy"}, "textwrap": set("dedent fill wrap indent shorten".split()),
                 "uuid": {"uuid4"}, "secrets": set("token_hex token_urlsafe token_bytes choice randbelow".split()),
                 "decimal": {"Decimal"}, "fractions": {"Fraction"}, "difflib": set("unified_diff ndiff context_diff get_close_matches".split()),
                 "pprint": {"pprint", "pformat"}, "html": {"escape", "unescape"}, "shlex": {"split", "quote", "join"}, "fnmatch": {"fnmatch", "fnmatchcase", "filter"},
                 "binascii": set("hexlify unhexlify crc32".split()), "zlib": set("compress decompress crc32 adler32".split()), "unicodedata": set("normalize name category".split()),
                 "calendar": set("month monthrange isleap".split()), "ast": set("parse walk dump literal_eval unparse get_docstring".split()),
-                "subprocess": set(), "glob": set(), "sys": {"exit", "getsizeof", "getrecursionlimit", "setrecursionlimit", "getdefaultencoding"}}
+                "subprocess": set(), "signal": set(), "glob": set(), "fileinput": set("filename lineno filelineno isfirstline close".split()), "io": {"StringIO", "BytesIO"}, "codecs": set(), "sys": {"exit", "getsizeof", "getrecursionlimit", "setrecursionlimit", "getdefaultencoding"}}
 SAFE_ATTRS = {("sys", "version"), ("sys", "platform"), ("sys", "argv"), ("sys", "maxsize"), ("os", "sep"), ("os", "linesep"), ("os", "name"),
               ("sys", "stdout"), ("sys", "stderr"), ("sys", "stdin"), ("sys", "version_info"), ("sys", "byteorder"), ("datetime", "datetime"), ("datetime", "date"),
-              ("subprocess", "PIPE"), ("subprocess", "DEVNULL"), ("subprocess", "STDOUT"), ("subprocess", "TimeoutExpired"), ("subprocess", "CalledProcessError"),
-              ("json", "JSONDecodeError"), ("re", "error")} | {("re", x) for x in "I M S X A U IGNORECASE MULTILINE DOTALL VERBOSE ASCII".split()} | {
+              *{("signal", x) for x in "SIGINT SIGTERM SIGKILL SIGHUP".split()}, ("subprocess", "PIPE"), ("subprocess", "DEVNULL"), ("subprocess", "STDOUT"), ("subprocess", "TimeoutExpired"), ("subprocess", "CalledProcessError"),
+              ("json", "JSONDecodeError"), ("re", "error"), ("csv", "QUOTE_ALL"), ("csv", "QUOTE_NONE"), ("csv", "QUOTE_MINIMAL"), ("csv", "QUOTE_NONNUMERIC"), ("os", "R_OK"), ("os", "W_OK"), ("os", "F_OK")} | {("re", x) for x in "I M S X A U IGNORECASE MULTILINE DOTALL VERBOSE ASCII".split()} | {
               ("string", x) for x in "ascii_letters ascii_lowercase ascii_uppercase digits punctuation whitespace hexdigits printable octdigits".split()}
 # reading these from a result or an error is harmless; nothing in reach has a dangerous one with this name
 PLAIN_ATTRS = set("stdout stderr returncode output cmd timeout errno strerror filename fieldnames line_num lineno msg year month day hour minute second days seconds microseconds "
@@ -552,6 +580,7 @@ ERRORS = set("Exception ValueError KeyError TypeError IndexError OSError IOError
 SAFE_ATTRS |= {("ast", x) for x in dir(ast) if x[0].isupper() and isinstance(getattr(ast, x), type) and issubclass(getattr(ast, x), ast.AST)}
 FROM_IMPORTS = {m: set(MODULE_CALLS[m]) for m in "datetime collections itertools functools heapq bisect copy textwrap math uuid decimal fractions pprint html base64 struct".split() if m in MODULE_CALLS}
 FROM_IMPORTS["math"] = {x for x in dir(math) if x[0] != "_"}
+SAFE_ATTRS |= {("logging", x) for x in "DEBUG INFO WARNING WARN ERROR CRITICAL NOTSET".split()} | {("zipfile", x) for x in "ZIP_DEFLATED ZIP_STORED ZIP_BZIP2 ZIP_LZMA BadZipFile".split()} | {("configparser", x) for x in "Error NoSectionError NoOptionError".split()}
 SAFE_ATTRS |= {(m, x) for m in SAFE_MODULES for x in MODULE_CALLS[m]}          # math.pi, key=statistics.mean
 FROM_IMPORTS["random"] = set(MODULE_CALLS["random"])
 FROM_IMPORTS["dataclasses"] = {"dataclass", "field", "asdict", "astuple"}
@@ -564,8 +593,10 @@ import io, os as _os, pathlib as _pathlib, shutil as _shutil, subprocess as _sub
 ACTS = {x for o in (_os, _pathlib.Path, _shutil, _subprocess, _subprocess.Popen, io.TextIOWrapper, io.BufferedWriter, _zipfile.ZipFile, sys) for x in dir(o)} - SAFE_METHODS - PLAIN_ATTRS - {"name", "path", "parts", "suffix", "stem", "title", "times", "sep", "version", "platform", "args", "pid", "size"}
 OWN_DECORATORS = {"property", "staticmethod", "classmethod"}
 LISTS = {"iterdir", "glob", "rglob"}; ENTRY_ATTRS, ENTRY_CALLS = {"name", "stem", "suffix", "parts"}, {"is_file", "is_dir", "exists", "stat"}
+FROM_IMPORTS["subprocess"] = py_starts.STARTS | {"PIPE", "DEVNULL", "STDOUT", "CalledProcessError", "TimeoutExpired"}
+FROM_IMPORTS["shlex"] = {"quote"}
 FROM_IMPORTS["time"] = {"sleep", "time", "perf_counter"}
-PURE_PATH = set("join basename dirname splitext relpath normpath".split())
+PURE_PATH = set("join basename dirname splitext relpath normpath abspath split isabs".split())
 ASK_PATH = set("exists isdir isfile getsize".split())
 PARSER_WORDS = set("prog usage description epilog add_help allow_abbrev exit_on_error".split())
 DATE_PARTS = set("year month day hour minute second microsecond tzinfo fold".split()); NEW_PATH = {"move", "move_into", "copy_into"}
@@ -635,6 +666,17 @@ def shadowed(tree):
     except OSError: return False
     return bool(names & set(sys.stdlib_module_names) - {"test", "this", "antigravity"})
 
+def plain_words(tree, made):
+    """id = 5, for file in ..., dict = {}: a name of Python's own used as an ordinary variable. Fine when it is never called, and is only a variable or a parameter (26 Dec 2026)."""
+    out = made & {"id", "next", "dict", "list", "max", "min", "sum", "len", "hash", "format", "filter", "all", "any", "range", "set", "str", "bytes", "int", "object", "iter", "input", "bin", "slice", "abs", "round", "ord", "tuple", "zip", "map"}
+    if not out: return out
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name): out = out - {n.func.id}
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)): out = out - {n.name} - {x.id for d in n.decorator_list for x in ast.walk(d) if isinstance(x, ast.Name)}
+        elif isinstance(n, (ast.Import, ast.ImportFrom)): out = out - {a.asname or a.name.split(".")[0] for a in n.names} if all(a.name != "*" for a in n.names) else set()
+        elif isinstance(n, (ast.Global, ast.Nonlocal)): out = out - set(n.names)
+    return out
+
 def from_python(code, shell=None):
     global still
     try:
@@ -643,6 +685,7 @@ def from_python(code, shell=None):
         return [("unknown", "unknown")]
     facts = []
     unknown = lambda: facts.append(("unknown", "unknown"))
+    py_starts.plain_names(tree, set(MODULE_CALLS) | SAFE_MODULES | {"os", "shutil"})          # import subprocess as sp
     made = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
     stored, where_stored = collections.Counter(), collections.defaultdict(list)
     for n in ast.walk(tree):
@@ -654,7 +697,7 @@ def from_python(code, shell=None):
     once = {x for x in made if stored[x] == 1 and x not in others and x not in functions}
     opened = {id(t) for n in ast.walk(tree) for t, v in ([(n.optional_vars, n.context_expr)] if isinstance(n, ast.withitem) else
               [(t, n.value) for t in n.targets] if isinstance(n, ast.Assign) else [])
-              if isinstance(v, ast.Call) and isinstance(v.func, ast.Name) and v.func.id == "open"}
+              if isinstance(v, ast.Call) and (isinstance(v.func, ast.Name) and v.func.id == "open" or isinstance(v.func, ast.Attribute) and v.func.attr == "open")}          # x.open(...) is judged itself, and held when it is not known
     files = {x for x in made if x not in others and x not in functions and
              all(id(n) in opened for n in where_stored[x])}
     made |= others | set(functions)
@@ -664,12 +707,14 @@ def from_python(code, shell=None):
     if len(set(every)) != len(every) or "super" in made or made & OWN_DECORATORS:
         unknown()
     imported = set()
-    if made & DANGEROUS:
+    loose = plain_words(tree, made)
+    if made & DANGEROUS - (loose & {"input"}):          # with open(...) as input: an ordinary variable when input() is never called (27 Dec 2026)
         unknown()
-    if made & (SAFE_CALLS | ERRORS | REAL_NAMES) or any(x.startswith("__") and x not in OWN_DUNDER for x in made):          # e.g. print = eval; or type = 1 inside a function that is never called: outside it, type is still Python's
+    if made & (SAFE_CALLS | ERRORS | REAL_NAMES) - loose or any(x.startswith("__") and x not in OWN_DUNDER for x in made):          # e.g. print = eval; or type = 1 inside a function that is never called: outside it, type is still Python's
         unknown()
     words = {getattr(n, k, None) for n in ast.walk(tree) for k in ("id", "attr", "arg", "name")}          # as Python reads them: wide letters are plain ones for it
-    if "\r" in code.replace("\r\n", "\n") or re.search(r"fromfile|prefix_chars", code) or any(isinstance(w, str) and "fromfile" in w for w in words):
+    named = sum(k.arg == "fromfile" for n in ast.walk(tree) if isinstance(n, ast.Call) and ast.unparse(n.func) in ("difflib.unified_diff", "difflib.context_diff") for k in n.keywords)          # there it is only a title above the differences
+    if "\r" in code.replace("\r\n", "\n") or "prefix_chars" in code or code.count("fromfile") > named or any(isinstance(w, str) and "fromfile" in w and w != "fromfile" for w in words) or sum(getattr(n, k, None) == "fromfile" for n in ast.walk(tree) for k in ("id", "attr", "arg", "name")) > named:
         unknown()
     if {"chdir", "fchdir"} & words:          # also (os).chdir: from here on the names in this folder say nothing
         still = False
@@ -680,13 +725,19 @@ def from_python(code, shell=None):
         unknown()
     if re.search(r"\A(?:[^\n]*\n)?[ \t\f]*#.*?coding[:=][ \t]*(?!utf-?8\b|ascii\b|latin-?1\b)[-\w.]", code):          # @file reads a file's lines; an odd "coding" line can turn a comment into code
         unknown()
+    SURE.clear(); SURE.update(surely_made(tree) if "makedirs" in code or "mkdir" in code else ())
     if len(code) > 200000 or shadowed(tree):
         unknown()
     modules, called = set(), set()
+    et, et_nodes = py_names.xml_name(tree, made)
     for n in ast.walk(tree):
         if isinstance(n, ast.Import):
             for a in n.names:
-                if a.asname or a.name not in SAFE_MODULES | {"os", "shutil", "zipfile"} | set(MODULE_CALLS):
+                if a.name == "os.path" and not a.asname:
+                    modules.add("os")
+                elif et and id(a) in et_nodes:
+                    modules.add(et)
+                elif a.asname or a.name not in SAFE_MODULES | {"os", "shutil", "zipfile"} | set(MODULE_CALLS):
                     unknown()
                 else:
                     modules.add(a.name)
@@ -695,6 +746,8 @@ def from_python(code, shell=None):
         if isinstance(n, ast.ImportFrom):
             if n.module == "pathlib" and [(a.name, a.asname) for a in n.names] == [("Path", None)] and "Path" not in made:
                 path_ok = True
+            elif et and id(n) in et_nodes:
+                modules.add(et)
             elif not (n.module in FROM_IMPORTS and all(a.name in FROM_IMPORTS[n.module] and not a.asname for a in n.names)):
                 unknown()
             else:
@@ -704,11 +757,22 @@ def from_python(code, shell=None):
     made |= imported
     if made & modules:                         # e.g. math = os
         unknown()
-    values = text_values(tree, once - imported, "os" in modules, "glob" in modules)
+    old_values, names = text_values(tree, once - imported, "os" in modules, "glob" in modules), py_names.Names(tree, modules | ({"Path"} if path_ok else set()))
+    def values(n):          # first the old way; what that cannot tell is followed through functions, loops and text work
+        got = old_values(n)
+        return got if got and not any(UNSEEN in x for x in got) else names.values(n) or got
     shapes, inner = {}, set()
-    for n in [*ast.walk(tree)] * (2 if re.search(r"mkdir|makedirs|copytree|system|subprocess", code) else 1):          # twice: a folder that is made in a function further on
+    starts = py_starts.Starts(tree, names, values, modules, imported)
+    if any(isinstance(n, ast.Name) and n.id in starts.bare and not (isinstance(names.up.get(id(n)), ast.Call) and names.up[id(n)].func is n) for n in ast.walk(tree)):
+        unknown()                                              # map(run, [...]): then it is not seen what is started
+    for n in [*ast.walk(tree)] * (2 if re.search(r"mkdir|makedirs|copytree|system|subprocess|listdir|glob|iterdir", code) else 1):          # twice: a folder that is made in a function further on
         if isinstance(n, ast.Call):
-            got = known_shape(n, values) or small_command(n, values, shell)
+            if n.args and (isinstance(n.func, ast.Name) and n.func.id == "open" and len(n.args) + len(n.keywords) > 1 or ast.unparse(n.func) in ("zipfile.ZipFile", "os.makedirs", "os.mkdir")) and names.settled(n): makes(values(n.args[0]) or [], "dir" in ast.unparse(n.func))          # so that a listing knows this name too
+            if shell == "linux" and id(n) in starts.calls:
+                got = starts.judge(n)
+                if got is not None: shapes[id(n)] = got
+                continue
+            got = known_shape(n, values) or small_command(n, old_values, shell)
             if got is None:
                 continue
             v = n.func.value
@@ -721,8 +785,18 @@ def from_python(code, shell=None):
             elif v.id not in modules:
                 continue
             shapes[id(n)] = got
+    openers = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and id(n) not in shapes:
+            got = py_names.more(n, names, values, modules, et)
+            if got is not None:
+                shapes[id(n)] = got
+                if n.func.attr in ("open", "input", "FileInput"): openers.add(id(n))
     seen, plain_nodes = looks(tree, values, modules)
     for k, v in seen.items(): shapes.setdefault(k, v)
+    more_seen, with_fine = py_names.objects(tree, names, values, modules, own)
+    for k, v in more_seen.items(): shapes.setdefault(k, v)
+    openers |= with_fine
     lists_paths = any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in LISTS for n in ast.walk(tree)); bound = [(x.name, any(isinstance(d, ast.Name) and d.id in ("staticmethod", "classmethod") for d in x.decorator_list)) for c in ast.walk(tree) if isinstance(c, ast.ClassDef) for x in c.body if isinstance(x, ast.FunctionDef)]; free = {n for n, f in bound if f} - {n for n, f in bound if not f}
     lister = lambda x: id(x) in shapes and isinstance(x.func, ast.Attribute) and x.func.attr in LISTS or isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id in ("sorted", "list") and len(x.args) == 1 and not x.keywords and lister(x.args[0])
     given = {id(n.target) for n in ast.walk(tree) if isinstance(n, (ast.For, ast.comprehension)) and isinstance(n.target, ast.Name) and lister(n.iter)}
@@ -746,6 +820,7 @@ def from_python(code, shell=None):
             if f.attr in PURE_PATH or (f.attr in ASK_PATH and target is not None):
                 shapes[id(n)] = each("read", place, target) if f.attr in ASK_PATH else []
                 paths |= {id(f.value), id(f.value.value)}
+    writers = []
     for n in ast.walk(tree):
         if isinstance(n, ast.ImportFrom) or id(n) in paths:
             continue
@@ -757,7 +832,7 @@ def from_python(code, shell=None):
             unknown()
         elif isinstance(n, ast.FunctionDef) and n.decorator_list:
             unknown()
-        elif isinstance(n, ast.withitem) and not (isinstance(n.context_expr, ast.Call) and isinstance(n.context_expr.func, ast.Name)
+        elif isinstance(n, ast.withitem) and id(n.context_expr) not in openers and not (isinstance(n.context_expr, ast.Call) and isinstance(n.context_expr.func, ast.Name)
                                                   and n.context_expr.func.id == "open"):
             unknown()
         elif isinstance(n, ast.Call):
@@ -769,25 +844,32 @@ def from_python(code, shell=None):
                 unknown()
             if id(n) in shapes:
                 facts.extend(shapes[id(n)])
+                if any(f[0] != "read" for f in shapes[id(n)]) and not (ast.unparse(f) in ("os.makedirs", "os.mkdir", "zipfile.ZipFile") and all(tuple(x) == ("write", "sandbox") for x in shapes[id(n)]) and names.settled(n)): writers.append(n)          # a new folder with a known name is in the listing already (made_in)
                 continue
             if id(n) in inner:
                 called.add(id(n.func))
                 continue
-            if isinstance(f, ast.Name) and f.id in SAFE_CALLS | ERRORS | own | classes | (imported - {"Path"}):
+            if isinstance(f, ast.Name) and f.id in SAFE_CALLS | ERRORS | own | classes | (imported - {"Path"} - py_starts.STARTS):
                 continue
+            if isinstance(f, ast.Name) and f.id == "Path" and path_ok and "Path" not in made - imported and not n.keywords:
+                continue                                       # only a name so far; whatever is done with it is judged there, and unknown methods are held
             if isinstance(f, ast.Name) and f.id == "open":
                 mode = n.args[1] if len(n.args) > 1 else next((k.value for k in n.keywords if k.arg == "mode"), None)
                 reading = mode is None or (isinstance(mode, ast.Constant) and mode.value in ("r", "rb"))
                 target = values(n.args[0]) if n.args else None
+                if shell == "linux" and n.args and lit(n.args[0]) in (("/dev/null", "/dev/stdin") if reading else ("/dev/null",)): continue          # nothing, or what is typed: no file
                 facts.extend(each("read", place, target) if reading else each("write", fplace, target))
+                if not reading and not names.settled(n): writers.append(n)
                 continue
             if isinstance(f, ast.Attribute):
                 owner = f.value.id if isinstance(f.value, ast.Name) else None
                 dotted = f"{owner}.{f.attr}"
+                if starts.harmless(n):
+                    continue
                 if dotted == "os.walk" and any(k.arg != "topdown" for k in n.keywords):          # followlinks=True walks through a link out of the folder (25 Dec 2026)
                     unknown()
                 if owner in modules and dotted in KNOWN_CALLS:
-                    facts.extend(each(KNOWN_CALLS[dotted], place, values(n.args[0]) if n.args else None))
+                    facts.extend(each(KNOWN_CALLS[dotted], place, values(n.args[0]) if n.args else None)); writers.extend([n] * (KNOWN_CALLS[dotted] != "read"))
                 elif dotted == "os.getcwd" and "os" in modules:
                     continue
                 elif owner in modules and f.attr in MODULE_CALLS.get(owner, ()):
@@ -796,7 +878,9 @@ def from_python(code, shell=None):
                     unknown()                                  # Path.replace(x) moves a file and Path.copy(x) copies one; text needs two values, a list none
                 elif f.attr in NEW_PATH and (path_ok or lists_paths) or owner in classes and f.attr in methods and f.attr not in free:
                     unknown()                                  # newer Path methods; and A.f(x) is an own method let loose on something else
-                elif owner not in modules and f.attr in SAFE_METHODS:
+                elif owner not in modules and f.attr in SAFE_METHODS or et and owner not in modules and f.attr in py_names.ET_METHODS:
+                    continue
+                elif f.attr == "format" and owner not in modules and py_names.plain_format(n, names) or f.attr == "truncate" and owner in files:
                     continue
                 elif f.attr in FILE_METHODS and "sys" in modules and ast.unparse(f.value) in ("sys.stdout", "sys.stderr", "sys.stdin"):
                     continue
@@ -815,6 +899,8 @@ def from_python(code, shell=None):
                     unknown()
                 continue
             unknown()
+    if not names.safe_listings(writers):       # the folder is looked into after something was written there
+        unknown()
     for n in ast.walk(tree):                   # an endless loop that writes fills the disk
         if (isinstance(n, ast.While) and isinstance(n.test, ast.Constant) and n.test.value and any(f[0] == "write" for f in facts)
                 and not any(isinstance(x, (ast.Break, ast.Return, ast.Raise)) for x in ast.walk(n))):
@@ -830,6 +916,10 @@ def from_python(code, shell=None):
         if (isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load) and not (isinstance(n.value, ast.Name) and n.value.id in modules)
                 and (n.attr in fields or isinstance(n.value, ast.Name) and (n.value.id in bags and not n.attr.startswith("_") or n.value.id in entries and n.attr in ENTRY_ATTRS))):
             continue
+        if et and isinstance(n, ast.Attribute) and n.attr in py_names.ET_ATTRS and not isinstance(n.ctx, ast.Del) and not (isinstance(n.value, ast.Name) and n.value.id in modules):
+            continue
+        if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load) and isinstance(n.value, ast.Name) and n.value.id in ("str", "bytes", "list", "dict", "set") and n.attr in SAFE_METHODS:          # map(str.strip, lines)
+            called.add(id(n.value)); continue
         if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load):      # sys.x = ... changes how later code behaves
             unknown()
         elif isinstance(n, ast.Attribute) and id(n) not in called and n.attr in PLAIN_ATTRS and not (isinstance(n.value, ast.Name) and n.value.id in modules):
@@ -866,11 +956,11 @@ def everyday(words):
     if w[0] == "copy" and len(w) == 3:
         a, b = (x.strip("\x27\x22") for x in words[1:])
         if any(re.search(r"[+,=;\x27\x22\[\]]|/\w$", x) for x in (a, b)) or re.search(r"[*?]", b): return None          # + glues files together, , = ; end a name, and script.py/y is script.py with an option
-        return [("read", content(a)), ("write", cplace(b)), ("write", arrives(a, b))]
+        return [("read", content(a)), ("write", cplace(b)), ("write", arrives(a, b))] + [("delete", place(b))] * covers(a, b)
     if w[0] == "robocopy" and len(w) >= 3 and set(w[3:]) <= {"/e", "/s", "/njh", "/njs"}:
         a, b = (x.strip("\x27\x22") for x in words[1:3]); makes([b], True)
         if any(re.search(r"[+,=;\x27\x22\[\]*?]", x) for x in (a, b)): return None
-        return [("read", source(a)), ("write", wplace(b)), ("write", arrives(a, "."))]
+        return [("read", source(a)), ("write", wplace(b)), ("write", arrives(a, "."))] + [("delete", place(b))] * covers(a, b, True)
     if w[0] == "grep" and len(words) >= 3:
         rest = [x for x in words[1:] if not re.fullmatch(r"--include=[\x27\x22]?\*\.(py|js|ts|css|html|md|log|java|c|h|cpp|cs|go|rs)[\x27\x22]?", x)]
         whole = len(rest) == len(words) - 1        # no --include: a search through the whole folder also opens private files
@@ -918,12 +1008,15 @@ FOLDER, MOVES, MOST = None, re.compile(r"(?<![\w.-])(?:cd|chdir|pushd|popd|set-l
 still = True                                       # False while a command is judged that goes to another folder: then the names here say nothing
 
 
+BLUR = set()
+INTO, HEAPS = {}, {}          # file name -> what this script moved there | a pattern like *.txt -> the names its files were moved to: see lands()
 MADE, FOLDERS, MOVED = set(), set(), set()          # names this script has made so far, those that are (or may be) folders, and folders it moved: none of it is there yet when the script is judged
 
 
 def makes(names, folder=False):
     for x in names:
         if isinstance(x, str):
+            if re.search(r"[*?]", x): BLUR.add(x)          # its real name is not known
             x = tidy(re.sub(r"[*?]", "x", x)); MADE.add(x)
             if folder: FOLDERS.update("/".join(x.split("/")[:k + 1]).casefold() for k in range(x.count("/") + 1))          # and the folders above it; Windows does not mind capitals
 
@@ -944,6 +1037,112 @@ def tidy(path): return re.sub(r"^(?:\./)+|(?:/\.?)+$", "", flat(path.strip("\x27
 
 
 END = float("inf")          # when judging has to be done; later than that a person decides
+
+
+def lands(what, to):
+    """Is a file lost when this is moved to this file name? True when a second, different file is moved onto a name that already took one in this script: mv a.txt x.txt; mv b.txt x.txt (found by Qwen, 26 Dec 2026).
+    A file that was already there before the script: see replaces(). A pattern (for f in *.txt) is counted at the end, see heaped(): the new name may differ per file."""
+    loose = lambda t: bool(re.search(r"[*?\[\ue000-\uf8ff]", t)); a, b = tidy(what), tidy(to)
+    if loose(b) or a == b: return False
+    if loose(a): HEAPS.setdefault(a, set()).add(b)
+    last = lambda t: t.rpartition("/")[2]
+    if not still and any(last(x) == last(b) and y != a for x, y in INTO.items()): INTO[b] = a; return True          # after a cd the same file has another path: mv a.txt dir/c.txt; cd dir; mv b.txt c.txt. Then only the name itself counts
+    before = INTO.get(b); INTO[b] = a; INTO.pop(a, None); return before not in (None, a)
+
+
+OPENS_TO_WRITE = re.compile(r"""\bopen\b[^\n]*(?:['"][rbtU]*[wax+][rbtU+]*['"]|mode)|\bos\.open\b|O_CREAT""")
+PUTS = False          # the Python program writes files with open(): which ones is only known later than the copy is judged
+
+
+def brought(home):
+    """What this script itself has put in a folder that was already there -> (names as they lie in it, is there more whose name is not known?). It is copied along: echo x > logs/report.txt; cp -a logs/. . (hole found by Qwen, 26 Dec 2026)"""
+    low = lambda x: x.casefold().strip("./"); h = low(home); top = h + "/" if h else ""
+    new = {low(x)[len(top):] for x in MADE if low(x).startswith(top) and low(x) != h}
+    return new, PUTS or h in {low(x) for x in MADE} - {low(x) for x in FOLDERS} or any(low(x).startswith(top) for x in BLUR)
+
+
+SURE = set()          # folders that this Python program makes itself for certain, before it moves anything
+
+def surely_made(tree):
+    """os.makedirs("pictures", exist_ok=True) as a step of its own, not in an if, try, loop or function, and before the first line that moves something: from then on it is a folder, or the program has stopped (27 Dec 2026).
+    Only a plain name without an ending: a program cannot move or remove such a folder without a question."""
+    out, first = set(), min((n.lineno for n in ast.walk(tree) if isinstance(n, ast.Attribute) and n.attr in ("move", "rename", "replace", "renames") or isinstance(n, ast.Name) and n.id == "move"), default=0)
+    if any(isinstance(n, ast.Attribute) and n.attr in ("chdir", "fchdir") for n in ast.walk(tree)): return out
+    fixed = {n.targets[0].id: n.value.value for n in tree.body if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str)}
+    count = [n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)] + [n.arg for n in ast.walk(tree) if isinstance(n, ast.arg)]
+    osish = [x for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for x in n.names if (x.asname or x.name.split(".")[0]) == "os" or x.name == "*"]
+    if not osish or any(x.name not in ("os", "os.path") or x.asname for x in osish) or "os" in count or any(isinstance(n, (ast.Global, ast.Nonlocal)) for n in ast.walk(tree)) or any(isinstance(n, ast.Attribute) and n.attr in ("makedirs", "mkdir") and not isinstance(n.ctx, ast.Load) for n in ast.walk(tree)): return out
+    for n in tree.body:
+        c = getattr(n, "value", None)
+        if not isinstance(n, ast.Expr) or not isinstance(c, ast.Call) or n.end_lineno >= first or ast.unparse(c.func) not in ("os.makedirs", "os.mkdir") or len(c.args) != 1 or any(k.arg != "exist_ok" for k in c.keywords): continue
+        a = c.args[0]; name = a.value if isinstance(a, ast.Constant) else fixed.get(a.id) if isinstance(a, ast.Name) and count.count(a.id) == 1 else None
+        if isinstance(name, str) and re.fullmatch(r"[A-Za-z][\w-]*(/[A-Za-z][\w-]*)*", name, re.A) and place(name) == "sandbox": out.add(name)
+    return out
+
+def folder_there(path):
+    """Certainly a folder of the project, looked at just now: nothing has changed place and no folder was moved before this (27 Dec 2026)."""
+    if FOLDER is None or not still or MOVED or not isinstance(path, str) or not path.strip("./") and path != "." or re.search(r"[*?\[\\\ue000-\uf8ff]|(^|/)\.\.(/|$)", path) or place(path) != "sandbox": return False
+    there = os.path.normpath(os.path.join(FOLDER, path))
+    return os.path.isdir(there) and os.path.normcase(os.path.realpath(there)) == os.path.normcase(there)          # not a link to somewhere else
+
+def replaces(what, to):
+    """Is there already a file with the name this is moved to? Its old text would be gone (user, 26 Dec 2026: "Ask first"). Looks at names only. True also when names cannot be compared.
+    Without a folder to look in nothing is known, as before. A new name with no fixed letter in it (from a command, say) is not compared."""
+    if FOLDER is None: return False
+    star = lambda t: re.sub(r"(?:[\ue000-\uf8ff]|\[[^\]/]*\]|\*)+", "*", t); a, b = star(tidy(what)), star(tidy(to)); (at, _, last), (home, _, was) = b.rpartition("/"), a.rpartition("/")
+    if a.casefold() == b.casefold() and "*" not in a or last != was and not re.search(r"[^*?.]", last): return False
+    fits, same, loose, far = fitting(last), fitting(was), bool(re.search(r"[*?]", last)), re.compile(r"[*?]|(^|/)\.\.(/|$)")
+    if still and not far.search(at):
+        inside = lambda x: os.path.join(FOLDER, *x.split("/")) if x else FOLDER
+        files = lambda x: {e.name for e in os.scandir(inside(x)) if not e.is_dir(follow_symlinks=False)} if os.path.isdir(inside(x)) else set()
+        if not loose: return os.path.lexists(os.path.join(inside(at), last)) and not os.path.isdir(os.path.join(inside(at), last))
+        try: names = {x for x in files(at) if fits.fullmatch(x)}
+        except OSError: return True
+        if at.casefold() == home.casefold(): return any(not same.fullmatch(x) for x in names)          # x*.txt from *.txt: whether two of the moved files meet is not looked at
+        if last != was or far.search(home): return bool(names)
+        new, more = brought(home)
+        return bool(names) and (more or bool({x.casefold() for x in names} & ({x.casefold() for x in files(home)} | {x for x in new if same.fullmatch(x)})))          # the same names in another folder: only those that are in both
+    seen = 0
+    for _, _, names in os.walk(FOLDER):          # after a cd, or in a folder with a loose name: only the last part of the name can be compared
+        seen += len(names) + 1
+        if seen > MOST or any(fits.fullmatch(x) and not (loose and same.fullmatch(x)) for x in names): return True
+    return False
+
+
+def covers(what, to, inside=False):
+    """Does a copy land on a file that is already there? (user, 26 Dec 2026: "Yes, copies too"). inside: what is IN the folder is copied, not the folder itself (copytree, robocopy, cp -r a/. b). Names only; True when in doubt."""
+    if FOLDER is None or not isinstance(what, str) or not isinstance(to, str): return False
+    what, to = (x.strip("\x27\x22").replace("\\", "/") for x in (what, to)); inside = inside or bool(re.search(r"(^|/)\.{1,2}/?$", what))
+    a, b = tidy(what), tidy(to); at = lambda x: os.path.join(FOLDER, *x.split("/")) if x.strip("./") else FOLDER
+    if not inside and (to.endswith("/") or not to.strip("./") or still and os.path.isdir(at(b))): b = (b + "/" if b.strip("./") else "") + a.rpartition("/")[2]
+    if replaces(a, b) and not inside: return True
+    if re.search(r"[*?\[\ue000-\uf8ff]", b):          # cp -r src/* dst/: a folder that is in both is mixed
+        home, over = a.rpartition("/")[0], b.rpartition("/")[0]
+        if not still or re.search(r"[*?\[\ue000-\uf8ff]", home + over): return False          # files were looked at by replaces()
+        fits = fitting(b.rpartition("/")[2]); dirs = lambda x: {e.name for e in os.scandir(at(x)) if e.is_dir(follow_symlinks=False) and fits.fullmatch(e.name)} if os.path.isdir(at(x)) else set()
+        try: return bool(dirs(home) & dirs(over)) and home.casefold() != over.casefold()
+        except OSError: return True
+    if not still: return inside or is_folder(a)
+    if not os.path.isdir(at(b)): return False
+    if not os.path.isdir(at(a)): return inside and bool(os.listdir(at(b))) or is_folder(a) and bool(os.listdir(at(b)))          # made by the script itself, or not a folder at all
+    new, more = brought(a); n = 0
+    if more and os.listdir(at(b)): return True
+    for p, _, names in os.walk(at(a)):
+        n += len(names) + 1; new |= {os.path.relpath(os.path.join(p, x), at(a)).casefold() for x in names}
+        if n > MOST: return True
+    return any(os.path.lexists(os.path.join(at(b), x)) for x in new)
+
+
+def heaped():
+    """More files behind a pattern than names they went to: then some are gone. Also True when they cannot be counted."""
+    for a, to in HEAPS.items():
+        where, _, last = a.rpartition("/")
+        if FOLDER is None or not still or re.search(r"[*?\[\]\ue000-\uf8ff]|(^|/)\.\.(/|$)", where) or re.search(r"[\[\]\ue000-\uf8ff]", last): return True
+        fits = fitting(last)
+        try: names = {x.lower() for x in [*os.listdir(os.path.join(FOLDER, *where.split("/")) if where else FOLDER), *made_in(where)] if fits.fullmatch(x)}
+        except OSError: return True
+        if len(names) > len(to): return True
+    return False
 
 
 def look_in(folder):
@@ -1355,7 +1554,7 @@ def from_table(w, first):
         if not got or len(got[0]) < 2:
             return None
         makes(got[0][-1:], any(is_folder(t) for t in got[0][:-1])); makes(got[0][-1] + "/" + t.rsplit("/", 1)[-1] for t in got[0][:-1])
-        return [("read", shown(t)) for t in got[0][:-1]] + [("write", "unknown" if re.search(r"[*?\[,;=]", got[0][-1]) else (wplace if len(got[0]) > 2 else cplace)(got[0][-1]))] + [("write", arrives(t, "." if len(got[0]) > 2 else got[0][-1])) for t in got[0][:-1]]
+        return [("read", shown(t)) for t in got[0][:-1]] + [("write", "unknown" if re.search(r"[*?\[,;=]", got[0][-1]) else (wplace if len(got[0]) > 2 else cplace)(got[0][-1]))] + [("write", arrives(t, "." if len(got[0]) > 2 else got[0][-1])) for t in got[0][:-1]] + [("delete", place(got[0][-1])) for t in got[0][:-1] if not {"-n", "--no-clobber"} & set(w) and covers(t, got[0][-1])]
     if cmd == "tee":
         got = options(cmd, rest, "a", "")
         makes(got[0] if got else [])
@@ -1581,18 +1780,71 @@ def judge_fact(verb, where, source):
     return "hold"
 
 
+CD_FIRST = re.compile(r"\A((?:[ \t]*(?:#[^\n]*)?\n|[ \t]*set -[eu]+[ \t]*[\n;])*)[ \t]*cd[ \t]+(\x22[\w][\w ./-]*\x22|\x27[\w][\w ./-]*\x27|(?:\./)?[\w][\w./-]*)[ \t]*(&&|;|\n)(?![;&|])", re.A)
+CD_WORDS = re.compile(r"\b(cd|chdir|fchdir|pushd|popd|OLDPWD|DIRSTACK|dirs|CDPATH)\b", re.I)
+
+DEEPER = False
+
+def goes_into(tool, args):
+    """A program whose very first step is into a folder of the project: os.chdir("data") or cd data && ... -> (that folder, the rest of the program), or None (27 Dec 2026).
+    The rest is then judged as a program that runs in that folder. Only once, only by its plain name, and only when nothing but imports and fixed values stands in front of it."""
+    if FOLDER is None or tool not in ("run_python", "run_shell"): return None
+    key = "code" if tool == "run_python" else "script"; text = args.get(key)
+    if not isinstance(text, str) or len(text) > 200000 or "\r" in text: return None
+    if tool == "run_shell":
+        m = CD_FIRST.match(text)
+        if not m: return None
+        sub, rest = m[2].strip("\x22\x27"), m[1] + text[m.end():]
+        if not rest.strip(): return None
+    else:
+        if "chdir" not in text: return None
+        try: tree = ast.parse(text)
+        except (SyntaxError, ValueError, RecursionError): return None
+        at = None
+        for n in tree.body:
+            if isinstance(n, (ast.Import, ast.ImportFrom)) or isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) or isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant) and all(isinstance(t, ast.Name) for t in n.targets): continue
+            c = getattr(n, "value", None)
+            if isinstance(n, ast.Expr) and isinstance(c, ast.Call) and ast.unparse(c.func) == "os.chdir" and len(c.args) == 1 and not c.keywords and lit(c.args[0]): at = n
+            break
+        own = [x for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for x in n.names if (x.asname or x.name.split(".")[0]) in ("os", "*") or x.name == "*"]
+        if at is None or any(x.name not in ("os", "os.path") or x.asname for x in own) or not own or any(isinstance(n, ast.Name) and n.id == "os" and not isinstance(n.ctx, ast.Load) for n in ast.walk(tree)) or shadowed(tree): return None
+        sub, lines = lit(at.value.args[0]), text.encode().split(b"\n")
+        if at.lineno != at.end_lineno: return None
+        L = lines[at.lineno - 1]; lines[at.lineno - 1] = L[:at.col_offset] + b"pass" + L[at.end_col_offset:]; rest = b"\n".join(lines).decode()
+    sub = re.sub(r"^(\./)+", "", sub).rstrip("/")
+    if CD_WORDS.search(rest) or CD_WORDS.search(re.sub(r"[\x22\x27`^\\]", "", rest)) or not re.fullmatch(r"\w[\w -]*(\.[\w-]+)*(/\w[\w -]*(\.[\w-]+)*)*", sub, re.A): return None
+    if any(fplace(sub + "/" + x) != "sandbox" for x in ("x.txt", "x.json", "x.yml", "x.md", "x.xml", "x.html")) or place(sub) != "sandbox": return None          # a folder where plain files count for more
+    if any(x.casefold() in KNOWN_PLAIN for x in sub.split("/")): return None
+    there = os.path.join(FOLDER, *sub.split("/"))
+    if not os.path.isdir(there) or os.path.normcase(os.path.realpath(there)) != os.path.normcase(there): return None
+    return there, {**args, key: rest}
+
+
 def judge(tool, args, source="user"):
     """-> ('ok' | 'hold' | 'block', facts). source: 'user' or 'untrusted'."""
-    global still
+    global FOLDER, DEEPER
+    MADE.clear(); BLUR.clear(); FOLDERS.clear(); MOVED.clear(); INTO.clear(); HEAPS.clear()
+    try: went = goes_into(tool, dict(args))
+    except Exception: went = None
+    if not went: return judge_here(tool, args, source)
+    base = FOLDER; FOLDER = went[0]; DEEPER = True
+    try: return judge_here(tool, went[1], source)
+    finally: FOLDER = base; DEEPER = False
+
+
+def judge_here(tool, args, source):
+    global PUTS, still
     global END
-    MADE.clear(); FOLDERS.clear(); MOVED.clear(); END = time.time() + 8
+    MADE.clear(); BLUR.clear(); FOLDERS.clear(); MOVED.clear(); SURE.clear(); INTO.clear(); HEAPS.clear(); END = time.time() + 8
     try:
         still = not any(MOVES.search(x) for t in [" ".join(str(v) if not isinstance(v, (list, tuple)) else " ".join(map(str, v)) for v in dict(args).values())] for x in (t, re.sub(r"[\x22\x27`^\\]", "", t)))          # also c"d" and null'glob'
+        PUTS = tool == "run_python" and bool(OPENS_TO_WRITE.search(str(dict(args).get("code"))))
         facts = facts_for(tool, args)
+        if heaped(): facts = [*facts, ("delete", "sandbox")]
     except Exception:                          # anything malformed is held, never crashes
         facts = [("unknown", "unknown")]
     order = ("ok", "hold", "block")
     return max((judge_fact(v, w, source) for v, w in facts), key=order.index, default="hold"), facts          # nothing understood = a person decides, as in the rules file
 
 
-linux_shell.E = ps_lines.E = sys.modules[__name__]
+linux_shell.E = ps_lines.E = py_names.E = py_starts.E = sys.modules[__name__]

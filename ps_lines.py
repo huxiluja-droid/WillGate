@@ -109,6 +109,7 @@ def stage(words, first):
         return got
     if cmd in ("set-content", "add-content", "out-file", "export-csv") and not any(v == "write" for v, _ in facts): return None
     if cmd in ("copy-item", "move-item", "rename-item") and len(facts) != 2 or cmd in ("import-csv", "get-content", "select-string") and not facts: return None
+    if cmd == "copy-item" and E.covers(used["copy shown"], used["copy to"]): facts.append(("delete", E.place(used["copy to"])))          # it replaces a file without asking
     if cmd == "copy-item": facts.append(("write", E.arrives(used["copy shown"], used["copy to"])))          # into a folder it keeps its name
     return facts or [("read", "sandbox")]
 

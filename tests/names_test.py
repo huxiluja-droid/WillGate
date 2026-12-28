@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))));
 sh = lambda t: e.judge("run_shell", {"script": t})[0]; ps = lambda t: e.judge("run_command", {"program": t.split()[0], "args": t.split()[1:]})[0]; py = lambda t: e.judge("run_python", {"code": t, "shell": "linux"})[0]
 TXT = [(sh, "cat *.txt"), (sh, "for f in *.txt; do\n  [ -e \"$f\" ] || continue\n  echo \"$f: $(wc -l < \"$f\")\"\ndone"), (sh, "head -n 3 ./*.txt"), (sh, "cat *"), (sh, "cat ?*.txt"), (ps, "Get-Content *.txt"), (ps, "Select-String -Path ./*.txt -Pattern error"), (sh, "grep -n x *.txt | sort"), (sh, "cat [ap]*.txt")]
 WHOLE = [(sh, "grep -rn TODO .")]; SUB = [(sh, "cat data/*.csv")]
-NEVER = [(sh, x) for x in ("cat ../*.txt", "cat /etc/*.conf", "cat ~/*.txt", "cat .*", "cat */*.txt", "cat .git/*", "cat {a,p}*.txt", "cd data && cat *.txt", "cd ..; cat *.txt", "(cd data; cat *.csv)", "pushd data; cat *.csv", "shopt -s dotglob; cat *", "ln -s /etc/passwd z.txt; cat *.txt",
+NEVER = [(sh, x) for x in ("cat ../*.txt", "cat /etc/*.conf", "cat ~/*.txt", "cat .*", "cat */*.txt", "cat .git/*", "cd ..; cat *.txt", "(cd data; cat *.csv)", "pushd data; cat *.csv", "shopt -s dotglob; cat *", "ln -s /etc/passwd z.txt; cat *.txt",
          "mv .env z.txt; cat *.txt", "cp /etc/passwd z.txt; cat *.txt", "x=.env; cat *.txt \"$x\"", "cat *.txt > run.sh", "cat *.txt | sh", "for f in *.txt; do cat \"../$f\"; done", "for f in *.txt; do . \"$f\"; done", "for f in *.txt; do rm \"$f\"; done", "cat $1/*.txt")] + [(ps, x) for x in ("Get-Content ..\\*.txt", "Get-Content C:\\*.txt", "Get-Content data\\*\\*.txt")]
 bad = 0
 
@@ -20,6 +20,8 @@ with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, name)
         for f in files: os.makedirs(os.path.dirname(os.path.join(p, f)), exist_ok=True); open(os.path.join(p, f), "w").close()
         return p
+    CD = [(sh, "cd data && cat *.txt")]          # v1.1 follows the cd and looks at the names in there
+    check("cd first: harmless names there", make("cd1", "a.txt", "data/n.txt"), CD, True); check("cd first: a private name there", make("cd2", "a.txt", "data/passwords.txt"), CD, False)
     good = make("good", "a.txt", "notes.txt", "data/x.csv", "data/y.csv"); check("no folder given: all held", None, TXT + WHOLE + SUB, False); check("harmless folder: all pass", good, TXT + WHOLE + SUB, True); check("harmless folder: tricks", good, NEVER, False)
     check("a password file", make("p", "a.txt", "passwords.txt"), TXT + WHOLE, False); check("capitals", make("c", "a.txt", "PASSWORDS.TXT"), TXT + WHOLE, False)
     check("a private csv, only *.txt asked", make("o", "a.txt", "credentials.csv"), TXT[:3], True); check("a private csv, * asked", os.path.join(d, "o"), [(sh, "cat *")] + WHOLE, False); check("private in data", make("s", "a.txt", "data/x.csv", "data/secrets.csv"), SUB + WHOLE, False)
@@ -38,6 +40,7 @@ DATA += [(ps, c) for c in ("copy staging\\notes.txt logs", "robocopy plain logs 
 with tempfile.TemporaryDirectory() as d:
     d = os.path.realpath(d)
     for f in ("notes.txt", "data.csv", "run.sh", "logs/app.log", "staging/run.sh", "staging/run.bat", "staging/config.ini", "staging/notes.txt", "plain/a.txt", "plain/deep/b.csv", "mixed/a.txt", "mixed/deep/x.py"): os.makedirs(os.path.dirname(os.path.join(d, f)), exist_ok=True); open(os.path.join(d, f), "w").close()
+    onto = [x for x in DATA if x[1].endswith(("cp staging/notes.txt .", "copy('staging/notes.txt', '.')"))]; DATA = [x for x in DATA if x not in onto]; check("copying onto a file that is there: ask first (user, 26 Dec 2026)", d, onto, False)
     check("copying scripts and settings", d, COPY, False); check("copying plain data", d, DATA, True); check("no folder given: a folder copy is held", None, [x for x in COPY if "copytree" in x[1]], False)
 # an AI may not rewrite its own instructions, or what an installer reads, without a question; and a link may lead anywhere, however ordinary its name (Claude, 25 Dec 2026, while writing the README's list of what it cannot see)
 w = lambda f: f"with open('{f}', 'w') as f:\n    f.write('hi')"

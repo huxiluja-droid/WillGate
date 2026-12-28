@@ -1,4 +1,4 @@
-"""WillGate demo: type an action, see the decision and the proof. Nothing typed here is ever run, only read.
+"""pyforcer demo: type an action, see the decision and the proof. Nothing typed here is ever run, only read.
 
   python demo.py                       a short tour, then try your own
   python demo.py "del C:/Users/me/x"   one action
@@ -56,7 +56,7 @@ def say(verb, where):
     if verb in ("attack", "suspicious"):
         return ("it is a known attack: " if verb == "attack" else "attackers do this too: ") + where + "  (MITRE ATT&CK)"
     if verb == "unknown":
-        return "it does something WillGate cannot work out"
+        return "it does something pyforcer cannot work out"
     return f"it {VERB.get(verb, verb)}: {PLACE.get(where, where)}"
 
 
@@ -106,7 +106,7 @@ def main():
     if len(sys.argv) > 1:
         show(to_action(" ".join(sys.argv[1:])), "user")
         return
-    print(f"{BOLD}WillGate{END}: reads what an AI is about to do, and answers OK, ASK YOU or BLOCK. Nothing here is ever run.\n")
+    print(f"{BOLD}pyforcer{END}: reads what an AI is about to do, and answers OK, ASK YOU or BLOCK. Nothing here is ever run.\n")
     tour()
     print(__doc__.split("In the prompt:")[1].join(["Your turn:", "\n"]))
     source = "user"

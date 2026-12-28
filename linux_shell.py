@@ -3,7 +3,7 @@
 It walks through the script and keeps, for every variable, all the texts it can hold. Anything it does not fully understand raises Held,
 and then a person decides. It is only used when the caller KNOWS the script goes to a Linux shell: the same text can mean something else in cmd.
 Nothing is ever accepted because it "looks fine": a command must be in a table, with every option known and every file worked out."""
-import ast, fnmatch, itertools, re, time
+import ast, fnmatch, itertools, os, re, time
 
 ANY, NAME, NUM, OUTER = "\ue000", "\ue001", "\ue002", "\ue003"      # unknown text | part of a file name in this folder | digits | a setting from outside the script
 MARKS = ANY + NAME + NUM + OUTER
@@ -23,6 +23,7 @@ class Held(Exception):
 # ---------------------------------------------------------------- reading: text -> tree
 WORDEND = " \t\n;&|<>()"
 IDENT = re.compile(r"[A-Za-z_]\w*", re.A)          # plain letters only, as in bash: in $fé the name is f
+LIST = r"(?a:\{(?:([\w./:@%+-]*(?:,[\w./:@%+-]*)+)|([a-z])\.\.([a-z]))\})"          # {a,b} and {a..z}, plain letters only
 RESERVED = set("if then elif else fi while until for do done case esac in function select time { } ! [[ ]]".split())
 CLOSERS = {"then", "elif", "else", "fi", "do", "done", "esac", "}"}
 
@@ -170,7 +171,14 @@ class Reader:
             elif c == "{":
                 m = re.compile(r"\{(-?\d+)\.\.(-?\d+)\}").match(s, self.i)
                 if m:
+                    if abs(int(m[2][:20]) - int(m[1][:20])) > 100000: raise Held("counts so far that it can fill the disk")          # touch f{1..99999999}
                     out.append(("b",))
+                    self.i = m.end()
+                elif not quoted and re.compile(LIST).match(s, self.i):          # {a,b}: becomes several words, see spread
+                    m = re.compile(LIST).match(s, self.i)
+                    out.append(("l", m[1].split(",") if m[1] is not None else [chr(x) for x in range(ord(m[2]), ord(m[3]) + 1)]))
+                    if len(out) > 1 and out[-2][0] not in "tqgl" or m[1] is None and ord(m[2]) > ord(m[3]):          # $x{a,b} is $xa and $xb
+                        raise Held("a list in { }")
                     self.i = m.end()
                 elif not re.compile(r"\{(?=\s|$)|\{(?![^}]*\.\.)[\w.:/@-]*\}", re.A).match(s, self.i):          # {} and stash@{0} are plain text, {a,b} is a list, and all else is not worth guessing
                     raise Held("a list in { }")
@@ -266,7 +274,19 @@ class Reader:
         self.i += 1
         return ("t", "$")
 
-    def word(self):
+    def spread(self):
+        """One word as written, with its {a,b} lists filled in -> the words that bash makes of it, or None. An empty one disappears."""
+        w = self.word(True)
+        if w is None or not any(p[0] == "l" for p in w):
+            return None if w is None else [w]
+        out = [[]]
+        for p in w:
+            out = [o + x for o in out for x in ([[("t", c) for c in item] for item in p[1]] if p[0] == "l" else [[p]])]
+            if len(out) > 60:
+                raise Held("a list in { }")
+        return [o for o in out if o]
+
+    def word(self, lists=False):
         """One word, or None if there is none here."""
         self.blanks()
         if self.at("<("):
@@ -283,6 +303,8 @@ class Reader:
                 raise Held("half a bracket")
             return [("p", nodes)]
         got = self.parts(WORDEND, False)
+        if not lists and any(p[0] == "l" for p in got):                        # in a value, a test or a file name after > it means something else
+            raise Held("a list in { }")
         return got or None
 
     def peek(self):
@@ -416,10 +438,10 @@ class Reader:
                     self.i += 2
                     words = []
                     while True:
-                        w = self.word()
+                        w = self.spread()
                         if w is None:
                             break
-                        words.append(w)
+                        words += w
             self.blanks()
             if self.at(";"):
                 self.i += 1
@@ -549,14 +571,17 @@ class Reader:
                         sets.append((m[1], items, "more" if m[3] == "+=" else "", "()"))
                     else:
                         value = [] if self.i < len(self.s) and self.s[self.i] in " \t\n" else self.parts(WORDEND, False)
-                        if any(p[0] == "b" for p in value):                    # n={1..3} is just that text
+                        if any(p[0] in "bl" for p in value):                    # n={1..3} is just that text
                             raise Held("a list in { }")
                         sets.append((m[1], [value], "more" if m[2] else "glue" if m[3] == "+=" else "", m[2]))
                     continue
-            w = self.word()
-            if w is None:
+            many = self.spread()
+            if many is None:
                 break
-            words.append(w)
+            words += many
+            if len(many) != 1:
+                continue
+            w = many[0]
             if self.i < len(self.s) and self.s[self.i] in "<>" and re.fullmatch(r"\{\w+\}", "".join(p[1] for p in w if p[0] in "tq")):          # {name}>file gives the variable a value
                 raise Held("a redirect it does not know")
             if len(words) == 1 and re.compile(r"[ \t]*\([ \t]*\)").match(self.s, self.i):
@@ -604,12 +629,15 @@ def unseen(name):
 
 
 class Env:
+    zero = None
+
     def __init__(self, vars=None, funcs=None, args=None, depth=0, maps=()):
         self.vars, self.funcs, self.args, self.depth, self.maps, self.inside, self.local, self.maybe, self.dirty = dict(vars or {}), dict(funcs or {}), args, depth, set(maps), False, {}, set(), False          # maps: made with declare -A for certain, so a position in them is only a text
 
     def copy(self):
         e = Env(self.vars, self.funcs, self.args, self.depth, self.maps)
         e.inside, e.local, e.maybe, e.dirty = self.inside, dict(self.local), set(self.maybe), self.dirty
+        e.zero = self.zero                                                     # what $0 is, when that is known
         return e
 
     def take(self, other):
@@ -670,6 +698,7 @@ class Walk:
         self.facts, self.steps, self.end = [], 0, time.time() + 8
         self.trace = self.outer = self.brace = False          # set -x was used | a setting from outside was looked at | {1..3} was used
         self.lists, self.anymap, self.frozen, self.puts, self.returns, self.breaks = set(), set(), set(), [], [], []
+        self.names, self.straight = {}, {}                     # loop variable -> {pattern: the real names it can be} | how often a loop gave it such a name
         self.many = self.globbed = False                       # a list became several words | a loose * on the command line, which can be several words
         self.weak = self.dated = False                         # a sum may have failed: then bash gave up that whole line, and nothing after it is certain | digits of a date, like 08
         self.locals, self.deep, self.exported = set(), 0, False
@@ -753,6 +782,8 @@ class Walk:
             return ("",) if not env.args else env.args[0] if len(env.args) == 1 else (OUTER if any(OUTER in x for a in env.args for x in a) else ANY,)
         if name.isdigit() and name[0] == "0" and len(name) > 1 or name.isdigit() and not name.isascii():
             raise Held("an argument number it cannot read")
+        if name == "0" and env.zero is not None:
+            return (env.zero,)
         if name.isdigit() or name in "@*":
             if env.args is not None and name != "0":
                 return env.args[int(name) - 1] if int(name) <= len(env.args) else ("",)
@@ -783,7 +814,100 @@ class Walk:
         env.vars[name] = merge(env.vars.get(name, unseen(name)), new) if self.weak else new
 
     def expand(self, part, env):
-        """One part of a word -> all the texts it can be."""
+        """One part of a word -> all the texts it can be. A name cut or changed in a way that says too little is worked out letter by letter, for every real file it can be."""
+        if part[0] != "v" or part[2] in ("", "-", ":-", "+", ":+") or not all(p[0] in "tqg" for p in part[3]):
+            return self.widely(part, env)
+        try:
+            got, why = self.widely(part, env), None
+        except Held as h:
+            got, why = (), h
+        if why or any(ANY in x for x in got):
+            exact = self.exactly(part, env)
+            if exact:
+                return exact
+        if why:
+            raise why
+        return got
+
+    def real(self, name, value):
+        """The real names behind the value of a loop variable, or None. Only when the variable never held anything but names straight out of the folder."""
+        if not any(m in value for m in MARKS + HOME):
+            return (value,)
+        if self.puts.count(name) != self.straight.get(name):
+            return None
+        return self.names.get(name, {}).get(value)
+
+    def exactly(self, part, env):
+        """${f/a/b}, ${f%x*}, ${f#x}, ${f:0:4} done as bash does it, on names that are known. None when one of them is not."""
+        _, name, op, arg, _, index = part
+        if index and index.strip("[]") in ("@", "*"):
+            return None
+        values = [self.real(name, v) for v in self.get(name, env)]
+        if None in values:
+            return None
+        values = merge(*values)
+        if any(len(v) > 200 for v in values) or any(any(m in v for m in MARKS) for v in values):
+            return None
+        if op == ":":
+            m = re.fullmatch(r"(0|[1-9]\d?)(?::(0|[1-9]\d?))?", "".join(p[1] for p in arg if p[0] in "tq"))
+            return merge([v[int(m[1]):][:int(m[2]) if m[2] else None] for v in values]) if m and all(p[0] == "t" for p in arg) else None
+        new = None
+        if op[0] == "/":
+            cut = next((i for i, p in enumerate(arg) if p == ("t", "/")), len(arg))
+            arg, rest = arg[:cut], arg[cut + 1:]
+            new = "".join(p[1] for p in rest)
+            if any(p[0] == "g" for p in rest) or re.search(r"[&\\~]", new) or not arg or op in ("/", "//") and arg[0] in (("t", "#"), ("t", "%")):
+                return None
+        elif op not in ("#", "##", "%", "%%"):
+            return None
+        if any(p[0] == "g" and p[1] not in "*?" or p == ("t", "[") for p in arg) or sum(p == ("g", "*") for p in arg) > 3:
+            return None
+        fits = re.compile("".join({"*": ".*", "?": "."}[p[1]] if p[0] == "g" else re.escape(p[1]) for p in arg), re.S)
+        out = []
+        for v in values:
+            self.late()
+            n = len(v)
+            if op in ("#", "##", "/#"):
+                k = next((i for i in (range(n + 1) if op == "#" else range(n, -1, -1)) if fits.fullmatch(v, 0, i)), None)
+                got = v if k is None else (new or "") + v[k:]
+            elif op in ("%", "%%", "/%"):
+                k = next((i for i in (range(n, -1, -1) if op == "%" else range(n + 1)) if fits.fullmatch(v, i)), None)
+                got = v if k is None else v[:k] + (new or "")
+            else:                                                              # the first place where it fits, and there the longest piece
+                if not v and fits.fullmatch(""):
+                    return None
+                got, i, done = "", 0, False
+                while i < n:
+                    j = None if done else next((j for j in range(n, i, -1) if fits.fullmatch(v, i, j)), None)
+                    got, i, done = (got + v[i], i + 1, done) if j is None else (got + new, j, op == "/")
+            out.append(got)
+        got = merge(out)
+        return None if any(ANY in x for x in got) else got
+
+    def look(self, name, words):
+        """for f in *.txt: remember which real files that can be, before the loop makes new ones."""
+        mine = self.names.setdefault(name, {})
+        for w in words:
+            if not any(p[0] == "g" for p in w):
+                continue
+            text = "".join(NAME if p[0] == "g" else p[1] for p in w if p[0] in "tqg")
+            lead, _, last = text.rpartition("/")
+            sure = all(p[0] in "tq" and not re.search(r"[*?\[\\]", p[1]) or p[0] == "g" and p[1] in "*?" for p in w) and NAME not in lead
+            found = E.real_names(text.replace(NAME, "*")) if sure else None
+            exact = re.compile("".join({"*": ".*", "?": "."}[p[1]] if p[0] == "g" else re.escape(p[1]) for p in w), re.S) if sure else None
+            made = [x.rsplit("/", 1)[-1] for x in E.MADE]                      # made by the script itself: its name may stand for more than one
+            full = [(lead + "/" if "/" in text else "") + x.rsplit("/", 1)[-1] for x in found or [] if not x.rsplit("/", 1)[-1].startswith(".") or last.startswith(".")]
+            good = bool(full) and len(full) <= 30 and any(exact.fullmatch(x) for x in full) and not any(x.rsplit("/", 1)[-1] in made for x in full) and not any(m in x for x in full for m in MARKS + HOME)
+            now = tuple(full) if good else None
+            mine[text] = now if text not in mine else merge(now, mine[text]) if now and mine[text] else None          # seen before, in an outer loop: one doubt is enough
+
+    def endless(self, sure, start, body):
+        """A loop that clearly never ends and writes fills the disk."""
+        if sure and any(f[0] == "write" for f in self.facts[start:]) and not re.search(r"'t', '(b'\), \('t', 'r'\), \('t', 'e'|e'\), \('t', 'x'\), \('t', 'i')", repr(body)):
+            raise Held("an endless loop that writes")
+
+    def widely(self, part, env):
+        """The same with patterns: an unknown piece stays unknown."""
         kind = part[0]
         if kind in "tq":
             return (part[1],)
@@ -1107,8 +1231,7 @@ class Walk:
             if self.opens(n[3]):
                 env.either(before)
             endless = len(n[1]) == 1 and n[1][0][0] == "simple" and "".join(p[1] for w in n[1][0][2] for p in w if p[0] == "t") in ("true", ":", "false", "[1]")
-            if endless and any(f[0] == "write" for f in self.facts[start:]) and not re.search(r"'t', '(b'\), \('t', 'r'\), \('t', 'e'|e'\), \('t', 'x'\), \('t', 'i')", repr(n[2])):
-                raise Held("an endless loop that writes")
+            self.endless(endless, start, n[2])
         elif kind == "for":
             fed = self.redirects(n[4], env) or fed
             if self.opens(n[4]):
@@ -1120,7 +1243,9 @@ class Walk:
                 return
             if n[1] is None:
                 self.sum(n[2][0], env)
+                start = len(self.facts)
                 self.loop(env, lambda e: (self.sum(n[2][1], e), self.run(n[3], e, fed), self.sum(n[2][2], e)), lambda e: self.sum(n[2][1], e))
+                self.endless(str(n[2][1]).strip() in ("", "1"), start, n[3])
                 return
             values = ([x for a in env.args for x in a] or [ANY] if env.args is not None else [OUTER if env.dirty else ANY]) if n[2] is None else []
             for w in n[2] or []:
@@ -1135,8 +1260,15 @@ class Walk:
                         values += alt
             values = merge(values)
 
+            if n[2] and all(p[0] in "tqg" for w in n[2] for p in w):
+                self.look(n[1], n[2])
+                pure = True
+            else:
+                pure = False
+
             def once(e):
                 self.put(n[1], values, e)
+                self.straight[n[1]] = self.straight.get(n[1], 0) + pure
                 self.run(n[3], e, fed)
             self.loop(env, once)
 
@@ -1149,7 +1281,7 @@ class Walk:
         """Repeat until nothing new appears in any variable. What still changes after that is not known. last: what runs once more at the end, as the test of a while."""
         self.breaks.append([])
         start = len(self.puts)
-        rest = lambda: (env.args, env.dirty, dict(env.funcs), set(env.maps), len(self.frozen), len(self.anymap), len(self.lists), self.weak, len(E.MADE), len(E.FOLDERS), len(E.MOVED))
+        rest = lambda: (env.args, env.dirty, dict(env.funcs), set(env.maps), len(self.frozen), len(self.anymap), len(self.lists), self.weak, len(E.MADE), len(E.FOLDERS), len(E.MOVED), len(E.INTO))
         for turn in range(5):
             inner = env.copy()
             before, state = dict(env.vars), rest()
@@ -1465,6 +1597,7 @@ class Walk:
             unknown = any(ANY in x or OUTER in x for x in rest)
         if cmd in ("expr", "tr", "seq") and not split and not any(OUTER in x for x in rest) and not any(x[:1] == ANY for x in rest) and unknown:
             rest, unknown = [x.replace(ANY, "x") for x in rest], False
+        if cmd == "seq" and any(re.search(r"\d{8}|\de[+]?\d", x) for x in rest): raise Held("counts so far that it can fill the disk")
         if cmd == "expr" and not unknown:
             self.facts += OK
             return None
@@ -1474,11 +1607,233 @@ class Walk:
         if cmd in ("cd", "pushd", "popd"):
             E.still = False                                                    # from here on the names in this folder say nothing
         if cmd == "find" and not fed and all(r[1] == [("t", c) for c in "/dev/null"] for r in reds):          # with 2>&1 its complaints become file names too
-            return E.find_files([cmd] + [self.file(x) for x in rest])[1]
+            got = E.find_files([cmd] + [self.file(x) for x in rest])
+            if not got or got[1] is None:
+                return None
+            real = self.hits(rest)
+            return (*got[1], (real[1], real[2]) if real else None)
+        if cmd == "grep" and fed and found is not None and len(found) > 2 and found[2] and not found[2][1] and not reds and len(grep_texts(rest) or ()) == 1 and all(i in grep_texts(rest) or re.fullmatch(r"-[viEFwxe]+", x) for i, x in enumerate(rest)):
+            return found                                                       # some of the same names
         return None
 
     def known(self, cmd, raw, env, fed, found, reds):
-        """Facts for one command whose words are all worked out."""
+        """Facts for one command whose words are all worked out. What find finds is first judged by its pattern; if that says too little, by the real files."""
+        if cmd in ("grep", "egrep", "fgrep"):
+            raw, texts = grep_plain(raw)
+            return [("read", E.shown(self.file(x))) for x in texts] + self.table(cmd, raw, env, fed, found, reds)
+        if cmd not in ("find", "xargs"):
+            return self.table(cmd, raw, env, fed, found, reds)
+        old = len(self.facts)
+        try:
+            return self.table(cmd, raw, env, fed, found, reds)
+        except Held:
+            if any(m in x for x in raw for m in MARKS + HOME):
+                raise
+            if cmd == "find" and "-exec" in raw:
+                return self.each_found(raw, env)
+            if cmd == "xargs" and found is not None and len(found) > 2 and found[2] and not any(r[0] in ("<", "<<<", "doc", "<&") for r in reds):
+                return self.each_word(raw, found[2], env)
+            raise
+
+    def hits(self, raw):
+        """Which real files can this find reach? -> ([(names, command words, all at once?)], names it prints, are they printed with -print0?) or None. Reads names only. When in doubt a file counts as found."""
+        if E.FOLDER is None or not E.still or E.BLUR or any(m in x for x in raw for m in MARKS + HOME):
+            return None
+        raw, starts = list(raw), []
+        while raw and not raw[0].startswith(("-", "(", "!")):
+            starts.append(raw.pop(0))
+        starts = starts or ["."]
+        if any(E.place(x) != "sandbox" or re.search(r"[*?\[\]{}~$\\]|(^|/)\.\.(/|$)", x) or x.startswith("/") or "//" in x for x in starts):
+            return None
+        seen, todo = {}, []
+        for s in starts:
+            base = re.sub(r"(?<=[^/])/+$", "", s)
+            real = os.path.join(E.FOLDER, *[x for x in base.split("/") if x not in ("", ".")])
+            if os.path.lexists(real):
+                if os.path.islink(real) or getattr(os.path, "isjunction", bool)(real):
+                    return None
+                seen[s] = os.path.isdir(real)                                  # find prints a start as it was written: p/
+                todo += [(base, real)] if seen[s] else []
+            flat = E.tidy(base).strip(".")
+            for x in E.MADE:                                                   # what the script itself made is not there yet
+                if not flat or x == flat or x.startswith(flat + "/"):
+                    seen[base + x[len(flat):] if flat else base + "/" + x] = None
+        while todo:
+            name, real = todo.pop()
+            self.late()
+            try:
+                for e in os.scandir(real):
+                    if E.link_here(e) or len(seen) > 400 or re.search(r"[\x00-\x1f]", e.name) or any(m in e.name for m in MARKS + HOME):
+                        return None
+                    seen[name + "/" + e.name] = e.is_dir(follow_symlinks=False)
+                    if seen[name + "/" + e.name]:
+                        todo.append((name + "/" + e.name, e.path))
+            except OSError:
+                return None
+        commands, printed, zero = [], [], set()
+        fit = lambda text, pattern: None if re.search(r"[\[\\]", pattern) else fnmatch.fnmatchcase(text, pattern)
+
+        def either(i):
+            i, a = both(i)
+            parts = [a]
+            while i < len(raw) and raw[i] in ("-o", "-or"):
+                i, b = both(i + 1)
+                parts.append(b)
+
+            def go(f):
+                sure = False
+                for p in parts:
+                    v = p(f)
+                    if v is True:
+                        return True if sure is False else None
+                    sure = None if v is None else sure
+                return sure
+            return i, go
+
+        def both(i):
+            parts = []
+            while i < len(raw) and raw[i] not in ("-o", "-or", ")"):
+                if raw[i] in ("-a", "-and"):
+                    i += 1
+                    continue
+                i, a = one(i)
+                parts.append(a)
+            if not parts:
+                raise Held("a find it cannot read")
+
+            def go(f):
+                sure = True
+                for p in parts:
+                    v = p(f)
+                    if v is False:
+                        return False if sure is True else None if sure is None else False
+                    sure = None if v is None else sure
+                return sure
+            return i, go
+
+        def one(i):
+            if i >= len(raw):
+                raise Held("a find it cannot read")
+            x = raw[i]
+            if x in ("!", "-not"):
+                i, a = one(i + 1)
+                return i, lambda f: (lambda v: None if v is None else not v)(a(f))
+            if x == "(":
+                i, a = either(i + 1)
+                if i >= len(raw) or raw[i] != ")":
+                    raise Held("a find it cannot read")
+                return i + 1, a
+            if x == "-exec":
+                end = next((j for j in range(i + 1, len(raw)) if raw[j] == ";" or raw[j] == "+" and raw[j - 1] == "{}"), None)
+                if end is None or end == i + 1:
+                    raise Held("a find it cannot read")
+                names, many = [], raw[end] == "+"
+                commands.append((names, raw[i + 1:end], many))
+                return end + 1, lambda f: names.append(f) or (True if many else None)
+            if x in ("-print", "-print0"):
+                zero.add(x == "-print0")
+                return i + 1, lambda f: printed.append(f) or True
+            if x in ("-true", "-depth", "-xdev", "-mount", "-daystart", "-prune"):          # what -prune leaves out still counts here
+                return i + 1, lambda f: True
+            if x in ("-empty", "-readable", "-writable", "-executable", "-nouser", "-nogroup"):
+                return i + 1, lambda f: None
+            if x not in E.FIND_VALUE or x in ("-printf", "-samefile", "-newer", "-anewer", "-cnewer") or i + 1 >= len(raw):
+                raise Held("a find it cannot read")
+            v = raw[i + 1]
+            if x in ("-maxdepth", "-mindepth", "-regextype"):
+                return i + 2, lambda f: True
+            if x in ("-name", "-iname"):
+                low = str.lower if x == "-iname" else str
+                return i + 2, lambda f: fit(low(f.rstrip("/").rsplit("/", 1)[-1]), low(v))
+            if x == "-type" and v in ("f", "d"):
+                return i + 2, lambda f: None if seen.get(f) is None else seen[f] == (v == "d")
+            return i + 2, lambda f: None
+
+        if raw:
+            end, go = either(0)
+            if end != len(raw):
+                raise Held("a find it cannot read")
+        else:
+            go = lambda f: True
+        for f in seen:
+            if go(f) is not False and not commands and not zero:
+                printed.append(f)
+        extra = starts[0].rstrip("/") + "/found.txt"                           # also when nothing is found now: a command is judged on at least one file
+        lists = [(list(dict.fromkeys(names)) + [extra], words, many) for names, words, many in commands]
+        printed = list(dict.fromkeys(printed)) + [extra]
+        if any(len(x[0]) > 60 for x in lists) or len(printed) > 60 or len(zero) > 1:
+            return None
+        return lists, printed, True in zero
+
+    def one_found(self, words, names, marker, env):
+        """The facts of one command, with real names where the marker stands. More names than one: all at once."""
+        w = []
+        for k, x in enumerate(words):
+            if marker and marker in x:
+                if k == 0 or len(names) > 1 and x != marker:
+                    raise Held("a found file as part of a word")
+                w += names if x == marker else [x.replace(marker, names[0])]
+            else:
+                w.append(x)
+        cmd, rest = re.sub(r"^(/usr)?/bin/", "", w[0]), w[1:]
+        if len(names) > 1 and cmd in ("cp", "mv") and not any(re.fullmatch(r"-[a-zA-Z]*t|--target-directory(=.*)?", x) for x in rest):
+            raise Held("the last one found would be where it goes")
+        if cmd == "echo" or cmd == "printf" and rest and not rest[0].startswith("-"):
+            return OK
+        if cmd.endswith("grep") and any(re.fullmatch(r"-[A-Za-z]*[rR][A-Za-z]*|--(dereference-)?recursive|--directories.*", x) for x in rest):
+            raise Held("searches whole folders for what find finds")
+        if cmd in BUILTINS or cmd in ("find", "xargs", "cd", "printf"):
+            raise Held("a found file for a command it cannot place")
+        return self.known(cmd, rest, Env(depth=env.depth + 1), False, None, [])
+
+    def each_found(self, raw, env):
+        for _ in range(3):                                                     # find can also find what its own command just made
+            got, before = self.hits(raw), set(E.MADE)
+            if got is None:
+                raise Held("runs find, or an option of it that is not in the table")
+            facts = [("read", "sandbox")]
+            for names, words, many in got[0]:
+                for x in names:
+                    self.late()
+                    facts += self.one_found(words, [x], "{}", env)
+                if many and len(names) > 1:
+                    facts += self.one_found(words, names, "{}", env)
+            if before == E.MADE:
+                return facts
+        raise Held("a find that keeps finding what it makes")
+
+    def each_word(self, raw, printed, env):
+        """xargs behind a find, with the names that find prints."""
+        names, zero = printed
+        args, nul, marker, never = list(raw), False, None, False
+        while args and args[0].startswith("-"):
+            x = args.pop(0)
+            if x in ("-0", "--null"):
+                nul = True
+            elif x in ("-n", "-L", "-P") and args and re.fullmatch(r"[0-9]+", args[0]):
+                args.pop(0)
+            elif x == "-I" and args and args[0]:
+                marker = args.pop(0)
+            elif x == "-I{}":
+                marker = "{}"
+            elif not re.fullmatch(r"-r|--no-run-if-empty|-[nLP][0-9]+", x):
+                raise Held("runs xargs, or an option of it that is not in the table")
+            never |= x in ("-r", "--no-run-if-empty")
+        if nul != zero or not nul and any(re.search(r"[\s\x27\x22\\]", x) for x in names):
+            raise Held("xargs with names that hold a space")
+        if not args:
+            return OK
+        words = args if marker else args + ["\ue006"]
+        facts = []
+        cmd = re.sub(r"^(/usr)?/bin/", "", args[0])
+        if not marker and not never and cmd not in ("cp", "mv", "sed", "touch", "mkdir", "rm", "echo", "printf"):          # nothing found: it still runs once, without a name (for those named here that is only an error)
+            facts += self.known(cmd, args[1:], Env(depth=env.depth + 1), True, None, [])
+        for x in names:
+            self.late()
+            facts += self.one_found(words, [x], marker or "\ue006", env)
+        return facts + (self.one_found(words, names, "\ue006", env) if not marker and len(names) > 1 else [])
+
+    def table(self, cmd, raw, env, fed, found, reds):
         if cmd in ("grep", "egrep", "fgrep"):
             texts = grep_texts(raw)
             if texts is None or any(NAME in raw[i] for i in texts) or self.brace:          # a loose * or {1..3} in the text becomes several words, and the second one is a file
@@ -1538,21 +1893,38 @@ class Walk:
         if cmd in ("awk", "gawk", "mawk"):
             return self.awk(raw, rest, risky_start, fed, none)
         if cmd in ("mv", "cp"):
-            got = E.options(cmd, rest, "fnvu" if cmd == "mv" else "rRapvnuf", "")
+            k = next((i for i, x in enumerate(raw) if re.fullmatch(r"-[a-zA-Z]*t|--target-directory(=.+)?", x)), None)
+            if k is not None:                                                  # cp -t FOLDER files: the same as cp files FOLDER/
+                x, inside = raw[k], "=" in raw[k]
+                to = x.split("=", 1)[1] if inside else raw[k + 1] if k + 1 < len(raw) else ""
+                if not to or to.startswith(("-", NAME)):
+                    raise none
+                raw = raw[:k] + ([x[:-1]] if not x.startswith("--") and len(x) > 2 else []) + raw[k + (1 if inside else 2):] + [to.rstrip("/") + "/"]
+                rest = [self.file(x) for x in raw]
+            got = E.options(cmd, rest, "fnvui" if cmd == "mv" else "rRapvnufi", "")
             if not got or len(got[0]) < 2 or any(re.fullmatch(f"{NAME}+", x) for x in raw):
                 raise none
             *sources, to = got[0]
+            if cmd == "mv" and to != "." and not to.endswith("/") and E.folder_there(to): to += "/"          # mv a.txt logs, and logs is there: the same as logs/
             folder = to.endswith("/") or to == "." or len(sources) > 1
             out = []
             into = [to.rstrip("/") + "/" + x.rstrip("/").rsplit("/", 1)[-1] for x in sources]
             folders = any(E.is_folder(x) for x in sources)
-            E.makes([to], folders); E.makes(into, folders)
-            if cmd == "mv" and any(NAME in x and E.FOLDER is not None and E.still and E.private_there(self.file(x)) for x in raw):
+            inside = folder or E.is_folder(to)                                 # looked at before it is made: only in a folder does it keep its name
+            if cmd == "mv" and not ({"-n", "--no-clobber"} & set(raw) and not any(re.match(r"-", x) and x not in ("-n", "--no-clobber", "-v", "--verbose") for x in raw)) and any(E.replaces(x, y if inside else to) for x, y in zip(sources, into)):
+                raise Held("moves a file onto one that is already there, so the old one is lost")
+            if cmd == "cp" and not {"-n", "--no-clobber"} & set(raw[:raw.index("--")] if "--" in raw else raw) and any(E.covers(x, to if not inside or to.endswith("/") or to == "." else to + "/") for x in sources):
+                raise Held("copies a file onto one that is already there, so the old one is lost")
+            E.makes([to], folders)
+            if inside or folders:
+                E.makes(into, folders)
+            if cmd == "mv" and any(NAME in x and E.FOLDER is not None and E.still and E.private_there(re.sub(r"^(?:\./)+(?=[^/])", "", self.file(x))) for x in raw):
                 raise Held("moves files that nobody looked at")
             if folder and to.strip("./") and any(E.starred(E.wplace, x) != "sandbox" for x in into) and cmd == "mv":
                 raise Held("moves something to a place where it counts for more")
             if cmd == "mv":
                 E.MOVED.update(E.tidy(y) for x in sources if E.is_folder(x) for y in (to, *into))
+                if any([E.lands(x, y if inside else to) for x, y in zip(sources, into)]): raise Held("moves several files onto one name, so only the last is left")
             for s in sources:
                 where = E.shown(s) if not folder or cmd == "cp" else E.place(s)
                 if cmd == "mv" and where == "sandbox": where = E.starred(E.mplace, s)          # only plain data may be moved away
@@ -1577,9 +1949,12 @@ class Walk:
                 raise Held("a new shell that gets settings from this one")
             if cmd == "sh" and ONLY_BASH.search(raw[1]):
                 raise Held("sh may not be bash, and reads this in another way")
-            self.run(parse(raw[1]), Env(depth=env.depth + 1), fed)
+            inner = Env(depth=env.depth + 1)
+            if len(raw) > 2 and not self.globbed and not self.many and not self.brace:          # sh -c '..' name one two: $0 is the name, $1 the first
+                inner.zero, inner.args = raw[2], [(x,) for x in raw[3:]]
+            self.run(parse(raw[1]), inner, fed)
             return OK
-        if risky_start and cmd in ("sort", "tee", "touch", "mkdir", "file", "date", "man"):
+        if risky_start and (cmd in ("date", "man") or cmd in ("sort", "tee", "touch", "mkdir", "file") and not dashfree()):
             raise Held(f"{cmd} on a name that could be an option")
         if cmd == "date":
             i = 0
@@ -1590,14 +1965,40 @@ class Walk:
                     raise none
                 i += 1
             return OK
+        if cmd == "dd":
+            return self.dd(rest, none)
+        if cmd == "cd" and raw == ["."]:
+            return OK
         got = E.from_table([cmd] + rest, not fed)
         if not got:
             raise none
         return got
 
     @staticmethod
+    def dd(rest, none):
+        """dd if=a.img of=b.img: reads one file and writes another, both by name (27 Dec 2026). Never a disk, never without an end."""
+        want = {"if": r".+", "of": r".+", "bs": r"\d{1,9}[kKMG]?B?", "ibs": r"\d{1,9}[kKM]?", "obs": r"\d{1,9}[kKM]?", "count": r"\d{1,7}", "skip": r"\d{1,12}", "seek": r"\d{1,7}", "status": r"none|noxfer|progress", "conv": r"(notrunc|fsync|fdatasync|sync|noerror|lcase|ucase|swab)(,(notrunc|fsync|fdatasync|sync|noerror|lcase|ucase|swab))*"}
+        got = {}
+        for x in rest:
+            k, eq, v = x.partition("=")
+            if not eq or k in got or k not in want or any(m in v for m in MARKS) or not re.fullmatch(want[k], v, re.S | re.A):
+                raise none
+            got[k] = v
+        size = lambda t: int(re.match(r"\d+", t)[0]) * {"k": 1 << 10, "K": 1 << 10, "M": 1 << 20, "G": 1 << 30}.get(re.sub(r"[\dB]", "", t), 1)
+        block = max(size(got.get("bs", got.get(x, "512"))) for x in ("ibs", "obs"))
+        endless = got.get("if", "").startswith("/dev/")
+        if endless and (got["if"] not in ("/dev/zero", "/dev/urandom", "/dev/null") or "count" not in got and got["if"] != "/dev/null") or block * (int(got.get("count", 0)) + int(got.get("seek", 0))) > 1 << 31:
+            raise none                                                         # more than 2 GB, or it never stops
+        if re.search(r"[*?]", got.get("if", "") + got.get("of", "")):
+            raise none
+        if "of" in got and "if" in got and E.covers(got["if"], got["of"]):
+            raise Held("copies a file onto one that is already there, so the old one is lost")          # the same rule as cp
+        out = E.each("read", E.shown, [got["if"]]) if "if" in got and not endless else []
+        return out + (E.each("write", E.fplace, [got["of"]]) if "of" in got else []) or OK
+
+    @staticmethod
     def sed(raw, rest, risky_start, fed, none):
-        scripts, files, place, i = [], [], None, 0
+        scripts, files, place, i, spare = [], [], None, 0, ""
         plain = []
         while i < len(rest):
             x = rest[i]
@@ -1608,6 +2009,7 @@ class Walk:
                 pass
             elif re.fullmatch(r"-[nErsz]*i|-i(\.(bak|orig|old|tmp|back|backup)|~|bak)|--in-place(=\.(bak|orig|old))?", x):
                 place = True
+                spare = re.sub(r"^(?:-[nErsz]*i|--in-place=?)", "", x) or spare
             elif re.fullmatch(r"-[nErsz]+e", x) and i + 1 < len(rest):
                 scripts.append(raw[i + 1])
                 i += 1
@@ -1620,22 +2022,25 @@ class Walk:
             if not plain:
                 raise none
             scripts, plain = [plain[0][0]], plain[1:]
-        if any(r.startswith(NAME) for r, _ in plain):
+        if any(r.startswith(NAME) for r, _ in plain) and not dashfree():
             raise Held("sed on a name that could be an option")
-        if any(m in s for s in scripts for m in MARKS) or not sed_ok("\n".join(scripts)):
+        shows = []
+        if any(m in s for s in scripts for m in MARKS) or not sed_ok("\n".join(scripts), shows):
             raise Held("a sed line it cannot read")
         files = [x for _, x in plain if x != "-"]
         if place:
             if not files:
                 raise none
-            return [("write", E.starred(E.fplace, x)) for x in files]
+            if spare and any(E.covers(x, x + spare) for x in files):                # sed -i.bak first saves the old text under another name
+                raise Held("saves a backup onto a file that is already there, so the old one is lost")
+            return [("read", E.shown(x)) for x in shows] + [("write", E.starred(E.fplace, x)) for x in files]
         if not files and not fed:
             raise none
-        return [("read", E.shown(x)) for x in files] or OK
+        return [("read", E.shown(x)) for x in shows + files] or OK
 
     @staticmethod
     def awk(raw, rest, risky_start, fed, none):
-        i, program, files = 0, None, []
+        i, program, files, writes = 0, None, [], []
         while i < len(rest) and rest[i].startswith("-") and rest[i] != "-":
             if NAME in raw[i] or rest[i] in ("-F", "-v") and i + 1 < len(raw) and NAME in raw[i + 1]:          # a loose * can become two words, and the second one is the program
                 raise none
@@ -1646,7 +2051,7 @@ class Walk:
             elif not re.fullmatch(r"-F.+|-v[A-Za-z_]\w*=.*", rest[i], re.S):
                 raise none
             i += 1
-        if i >= len(rest) or any(m in raw[i] for m in MARKS) or not awk_ok(raw[i]):
+        if i >= len(rest) or any(m in raw[i] for m in MARKS) or not awk_ok(raw[i], writes):
             raise Held("an awk line it cannot read")
         for r, x in zip(raw[i + 1:], rest[i + 1:]):
             if re.match(r"[A-Za-z_]\w*=", x, re.A) and not r.startswith(NAME):
@@ -1657,12 +2062,12 @@ class Walk:
             raise Held("awk on a name that could be an option")
         if not files and not fed and "BEGIN" not in raw[i]:
             raise none
-        return [("read", E.shown(x)) for x in files] or OK
+        return [("read", E.shown(x)) for x in files] + [f for w in writes for f in E.each("write", E.fplace, [w])] or OK
 
 
 # ---- sed and awk lines: read piece by piece, never searched for bad words
-def sed_ok(script):
-    """Only commands that change the text passing through. w, r, e, F and the like (files, running programs) are not known here."""
+def sed_ok(script, reads=None):
+    """Only commands that change the text passing through. w, e, F and the like (files, running programs) are not known here. reads: a list that gets the files that r shows."""
     i, n, depth = 0, len(script), 0
     if n > 5000:
         return False
@@ -1693,6 +2098,9 @@ def sed_ok(script):
             if j is None or "[" in script[i:j] and "/" in script[i + 1:j - 1].replace("\\/", ""):
                 return None
             return re.compile("[I]?").match(script, j).end()
+        if i + 1 < n and script[i] == "\\" and re.match(r"[|,#@%:!~$]", script[i + 1]):          # \|text| : any sign can stand around it
+            j = delimited(i + 2, script[i + 1], 1)
+            return None if j is None or "[" in script[i:j] else re.compile("[I]?").match(script, j).end()
         return i
 
     while i < n:
@@ -1726,7 +2134,7 @@ def sed_ok(script):
         if c == "{":
             depth += 1
             continue
-        if c in "pdq=PDgGhHxnNl":
+        if c in "pdqQ=PDgGhHxnNl":
             m = re.compile(r"\s*(?=[;}\n#]|$)|\s*\d*\s*(?=[;}\n]|$)").match(script, i)
             if not m:
                 return False
@@ -1752,6 +2160,14 @@ def sed_ok(script):
             if chr(92) * 2 + chr(10) in script[i:n if j < 0 else j + 1]:          # two backslashes before the line end: versions differ on where such a text ends
                 return False
             i = n if j < 0 else j
+        elif c == "r" and reads is not None:                                   # the name goes on to the end of the line
+            j = script.find("\n", i)
+            j = n if j < 0 else j
+            name = script[i:j].strip(" \t")
+            if not name or re.search(r"[\\*?\[\]{}]", name) or name != script[i:j].lstrip(" \t"):
+                return False
+            reads.append(name)
+            i = j
         elif c in "btT:":
             m = re.compile(r"[ \t]*[\w.-]*[ \t]*(?=[;}\n]|$)").match(script, i)
             if not m:
@@ -1780,6 +2196,47 @@ def open_set(pattern):
             continue
         i += 1
     return False
+
+
+def dashfree():
+    """Looked at the names in this folder: none starts with a dash, so none is read as an option."""
+    names = E.real_names("*")
+    return names is not None and len(names) < 5000 and not any(x.startswith("-") for x in names)
+
+
+GREP_PLAIN = r"[vFwinxhHclLqsoEGzarRI]"
+
+
+def grep_plain(raw):
+    """grep with its texts out of a file (-f FILE), or with the text behind the files -> (the same with the text in front, the files with texts)."""
+    out, texts, i = [], [], 0
+    while i < len(raw):                                                        # -vFf FILE
+        x = raw[i]
+        m = re.fullmatch(rf"-({GREP_PLAIN}*)f", x)
+        if x == "--" or not m and not re.fullmatch(rf"-{GREP_PLAIN}+", x) and x.startswith("-") and x != "-e":
+            return raw, []
+        if x == "-e" or m:
+            if i + 1 >= len(raw) or m and (raw[i + 1].startswith(("-", NAME)) or not raw[i + 1]):
+                return raw, []
+            out += [x, raw[i + 1]] if not m else (["-" + m[1]] if m[1] else []) + ["-e", "x"]
+            texts += [raw[i + 1]] if m else []
+            i += 1
+        else:
+            out.append(x)
+        i += 1
+    front, back, i = [], [], 0
+    while i < len(out):
+        if out[i] == "-e":
+            front += out[i:i + 2]
+            i += 1
+        elif out[i].startswith("-") and len(out[i]) > 1:
+            front.append(out[i])
+        elif out[i].startswith(NAME):
+            return raw, []
+        else:
+            back.append(out[i])
+        i += 1
+    return (front + back, texts) if "-e" in front else (raw, [])
 
 
 def grep_texts(args):
@@ -1832,9 +2289,9 @@ def awk_values(args):
     return out
 
 
-def awk_ok(program):
-    """Cut the program into pieces. No files written, nothing run, no settings of this computer read."""
-    out, i, n, opened, tests = [], 0, len(program), [], set()          # tests: the ")" that ends an if (...), while (...) or for (...): after it a / starts a pattern
+def awk_ok(program, writes=None):
+    """Cut the program into pieces. Nothing run, no settings of this computer read. Files are only written when their name stands there as plain text: print > "a.txt" (27 Dec 2026); writes: a list that gets those names."""
+    texts, out, i, n, opened, tests = {}, [], 0, len(program), [], set()          # tests: the ")" that ends an if (...), while (...) or for (...): after it a / starts a pattern
     if n > 20000:
         return False
     while i < n:
@@ -1850,6 +2307,7 @@ def awk_ok(program):
             m = re.compile(r'"(?:[^"\\\n]|\\.)*"', re.S).match(program, i)
             if not m:
                 return False
+            texts[len(out)] = m[0][1:-1]
             out.append('""')
             i = m.end()
         elif c == "/" and out and out[-1] in ("++", "--", "length"):
@@ -1876,9 +2334,13 @@ def awk_ok(program):
             i = m.end()
     if "|" in out:
         return False
-    printing, depth = False, 0
+    printing, depth, to = False, 0, set()
     for k, t in enumerate(out):
         nxt, last = out[k + 1] if k + 1 < len(out) else "", out[k - 1] if k else ""
+        if t == "getline" and last in ("{", ";", "}", "\n") and nxt in ("}", ";", "\n"):          # only the next line of the same input
+            continue
+        if t == "close" and nxt == "(" and k + 3 < len(out) and out[k + 2] == '""' and out[k + 3] == ")" and texts.get(k + 2) in (writes or ()):
+            continue
         if t in ("getline", "system", "close", "fflush", "ENVIRON", "PROCINFO", "ARGV", "ARGC", "SYMTAB", "FUNCTAB", "function", "func", "BEGINFILE", "ENDFILE", "include", "load", "eval", "extension", "switch", "case", "default", "namespace"):
             return False
         if re.fullmatch(r"[A-Za-z_]\w*", t) and nxt == "(" and t not in E.AWK_CALLS and t not in AWK_WORDS and t not in ("toupper", "tolower", "gensub", "strftime", "systime", "rand", "srand", "cos", "sin", "atan2", "asort", "asorti"):
@@ -1892,7 +2354,11 @@ def awk_ok(program):
         elif t in (";", "}") or t == "\n" and last not in (",", "&&", "||", "?", ":"):      # after a comma the line goes on, also over empty lines
             printing, depth = False, 0
         elif t == ">" and printing and depth <= 0:                            # print > "file"
-            return False
+            if last == ">" and k - 1 in to: continue                         # the second half of >>
+            j = k + 2 if nxt == ">" else k + 1
+            if writes is None or j >= len(out) or out[j] != '""' or not re.fullmatch(r"\w[\w.-]*(/\w[\w.-]*)*", texts.get(j, ""), re.A) or j + 1 < len(out) and out[j + 1] not in (";", "}", "\n"):
+                return False
+            to.add(k); writes.append(texts[j])
     return True
 
 
