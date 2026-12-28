@@ -98,7 +98,7 @@ It was partly built with these programs, except for the exam. AI wrote most of t
 - It follows file names through variables, loops and paths in Python, and reads the commands that a Python program starts.
 - It asks before a file is moved or copied over another one, when it knows the folder.
 - It asks before settings files are changed.
-- New in v1.1.1: `gate.py`, one command to ask the gate, and a small download with only the gate. The signed rules are the same.
+- `gate.py`: one command to ask the gate, and a small download with only the gate. The signed rules are the same.
 
 ## What went wrong
 
