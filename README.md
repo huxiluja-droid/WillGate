@@ -4,6 +4,10 @@ WillGate reads what an AI agent wants to run, before it runs, and answers OK, as
 
 This is a prototype for demo use. It only gives an answer, it doesn't stop anything by itself, and no independent expert has looked at it. Please don't protect a real system with it.
 
+I won't be continuing to develop it either: WillGate stays online as it is, so please don't count on updates.
+
+**The trade-off:** in its exam, 0 of 482 risky programs got an OK, but it also asked about 53% of the harmless ones. It is careful, and it asks a lot.
+
 ## Why and how I made this
 
 I made this because I need to give my local models more capabilities without introducing much of a threat surface to the users. I believe everyone should have access to this function, purely because it means less babysitting. However, I have to stress the importance of human presence and judgement in highly volatile situations.
@@ -34,6 +38,8 @@ python gate.py "rm notes.txt"
 ASK
   fact(fact1, delete, sandbox)   because: no rule says this is ok
 ```
+
+Read it as: this deletes an ordinary file in your project folder. `sandbox` is only the rules' word for that folder. WillGate doesn't run anything in a sandbox.
 
 | To ask about | Type |
 |---|---|
@@ -112,7 +118,7 @@ What I learned about myself: I don't have a solid grasp yet of what I'm doing. I
 
 ## What comes next
 
-I won't be continuing to develop WillGate itself. The next step is to run each program in a sealed copy and judge what it really did, and I'm trying that in a separate project. WillGate stays online as it is, so please don't count on updates.
+The next step is to run each program in a sealed copy and judge what it really did, and I'm trying that in a separate project.
 
 If you want something that is maintained, look at [longline](https://docs.rs/crate/longline/0.12.0), [runok](https://github.com/fohte/runok) or [claude-permissions-hook](https://github.com/nikfine/claude-permissions-hook).
 
