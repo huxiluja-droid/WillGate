@@ -118,7 +118,7 @@ What I learned about myself: I don't have a solid grasp yet of what I'm doing. I
 
 ## What comes next
 
-The next step is to run each program in a sealed copy and judge what it really did, and I'm trying that in a separate project.
+The next step is to run unclear programs on a copy first and judge what they really did. That is a separate project now: [Enforcer (Type-W)](https://github.com/huxiluja-droid/Enforcer-Type-W), an early prototype for Linux.
 
 If you want something that is maintained, look at [longline](https://docs.rs/crate/longline/0.12.0), [runok](https://github.com/fohte/runok) or [claude-permissions-hook](https://github.com/nikfine/claude-permissions-hook).
 
